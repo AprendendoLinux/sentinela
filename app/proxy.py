@@ -83,7 +83,8 @@ class ProxyHeadersMiddleware:
                 headers = {k.decode("latin-1").lower(): v.decode("latin-1") for k, v in scope.get("headers", [])}
                 client = real_client(peer_host, headers.get("x-forwarded-for"), self.trusted, self.cloudflare)
                 proto = (headers.get("x-forwarded-proto") or "").split(",")[0].strip().lower()
-                scope = dict(scope)
+                # Altera o próprio scope (como o middleware do uvicorn), para o log de acesso
+                # também registrar o IP real do visitante.
                 scope["client"] = (client, peer_port)
                 if proto in ("http", "https"):
                     scope["scheme"] = proto if scope["type"] == "http" else ("wss" if proto == "https" else "ws")
