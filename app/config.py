@@ -1,4 +1,4 @@
-"""Configuração de infraestrutura: banco de dados (única parte via ambiente), chaves e fuso."""
+"""Configuração de infraestrutura: banco de dados, proxies, chaves e fuso (o resto fica na interface)."""
 import os
 import secrets
 from pathlib import Path
@@ -6,26 +6,39 @@ from urllib.parse import quote_plus
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 BASE_DIR = Path(__file__).resolve().parent
-DATA_DIR = Path("/app/data")
+DATA_DIR = Path(os.getenv("DATA_DIR", "/app/data"))
 try:
     DATA_DIR.mkdir(parents=True, exist_ok=True)
 except OSError:
     DATA_DIR = BASE_DIR.parent / "data"
     DATA_DIR.mkdir(parents=True, exist_ok=True)
 
-APP_NAME = "Whois Notification"
-APP_VERSION = "3.0.4"
+APP_NAME = "Sentinela"
+APP_TAGLINE = "Vigilância de domínios"
+APP_VERSION = "4.0.0"
+APP_URL = "https://sentinela.henrique.tec.br"
+REPO_URL = "https://github.com/AprendendoLinux/sentinela"
 
 DB_HOST = os.getenv("DB_HOST", "db")
 DB_PORT = os.getenv("DB_PORT", "3306")
-DB_NAME = os.getenv("DB_NAME", "whois")
-DB_USER = os.getenv("DB_USER", "whois")
+DB_NAME = os.getenv("DB_NAME", "sentinela")
+DB_USER = os.getenv("DB_USER", "sentinela")
 DB_PASSWORD = os.getenv("DB_PASSWORD", "")
 
-DATABASE_URL = (
+DATABASE_URL = os.getenv("DATABASE_URL") or (
     f"mysql+pymysql://{quote_plus(DB_USER)}:{quote_plus(DB_PASSWORD)}"
     f"@{DB_HOST}:{DB_PORT}/{DB_NAME}?charset=utf8mb4"
 )
+
+# Proxies confiáveis (NPM, Traefik...): só deles aceitamos X-Forwarded-For/Proto.
+# Padrão: loopback e redes privadas (onde ficam as redes Docker).
+TRUSTED_PROXIES = os.getenv(
+    "TRUSTED_PROXIES", "127.0.0.0/8,::1/128,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,fc00::/7"
+)
+# Atrás do proxy da Cloudflare: considera as faixas oficiais dela como proxies confiáveis.
+TRUST_CLOUDFLARE = os.getenv("TRUST_CLOUDFLARE", "1").strip().lower() not in ("0", "false", "no", "nao", "não")
+# Permite monitorar domínios que apontam para IPs internos (desligado: evita SSRF).
+ALLOW_PRIVATE_TARGETS = os.getenv("ALLOW_PRIVATE_TARGETS", "0").strip().lower() in ("1", "true", "yes", "sim")
 
 DEFAULT_TZ = "America/Sao_Paulo"
 _tz = ZoneInfo(DEFAULT_TZ)

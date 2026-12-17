@@ -22,7 +22,7 @@
       </div>
     </div>
     <div class="dcard-foot">
-      <span>DNSSEC {{ "✓" if d.dnssec == "signed" else "✗" if d.dnssec else "?" }} · {{ (d.nameservers or [])|length }} NS</span>
+      <span>{% if d.alerts_paused %}<span class="paused-t" title="Alertas pausados: só avisa mudança de status">⏸ pausado</span> · {% endif %}{% if d.lifecycle and d.lifecycle != "active" %}<span class="crit-t">{{ STAGE_LABELS[d.lifecycle] }}</span> · {% endif %}DNSSEC {{ "✓" if d.dnssec == "signed" else "✗" if d.dnssec else "?" }} · {{ (d.nameservers or [])|length }} NS</span>
       <span>{{ d.last_checked_at|ago }}{% if d.last_error %} · <span class="warn-t" title="{{ d.last_error }}">⚠</span>{% endif %}</span>
     </div>
   </a>

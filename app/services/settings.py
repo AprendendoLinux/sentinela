@@ -22,7 +22,8 @@ SYSTEM_DEFAULTS = {
     "sys_smtp_user": "",
     "sys_smtp_password": "",
     "sys_smtp_from": "",
-    "sys_smtp_from_name": "Whois Notification",
+    "sys_smtp_from_name": "Sentinela",
+    "enc_canary": "",
 }
 SYSTEM_SECRETS = {"sys_smtp_password"}
 
@@ -92,3 +93,19 @@ def sys_snapshot(db: Session) -> dict[str, str]:
 
 def load_timezone(db: Session) -> None:
     config.set_tz(sys_get(db, "timezone"))
+
+
+def check_encryption_key(db: Session) -> bool:
+    """Grava um canário cifrado no primeiro boot e confere nos seguintes."""
+    from ..crypto import CANARY_PLAIN, key_matches
+    row = db.get(SystemSetting, "enc_canary")
+    ok = key_matches(row.value if row else None)
+    if ok is None:
+        sys_set(db, "enc_canary", encrypt(CANARY_PLAIN))
+        db.commit()
+        return True
+    if not ok:
+        print("\n[!] ATENÇÃO: a chave de criptografia (/app/data/.enc_key) não é a mesma usada para "
+              "gravar os segredos deste banco. Senhas SMTP e tokens do Telegram não poderão ser lidos.\n"
+              "    Restaure o .enc_key do backup ou cadastre os remetentes de novo.\n", flush=True)
+    return ok

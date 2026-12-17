@@ -26,7 +26,7 @@
 </section>
 
 <section class="panel">
-  <div class="panel-head"><h2>{{ contacts|length }} contato(s)</h2><span class="hint">um contato pode receber alertas de vários domínios</span></div>
+  <div class="panel-head"><h2>{{ contacts|length }} contato(s) cadastrado(s)</h2><span class="hint">aparecem no formulário de todos os domínios para você marcar</span></div>
   {% if contacts %}
   <div class="table-wrap">
     <table class="data">
@@ -64,5 +64,37 @@
     </table>
   </div>
   {% else %}<p class="muted">Nenhum contato cadastrado.</p>{% endif %}
+</section>
+
+<section class="panel">
+  <div class="panel-head"><h2>{{ exclusive|length }} contato(s) exclusivo(s) de domínio</h2><span class="hint">digitados no formulário de um domínio: só valem para ele</span></div>
+  {% if exclusive %}
+  <div class="table-wrap">
+    <table class="data">
+      <thead><tr><th>Canal</th><th>Destino</th><th>Domínio</th><th style="text-align:right">Ações</th></tr></thead>
+      <tbody>
+      {% for c in exclusive %}
+      <tr>
+        <td><span class="badge {{ 'magenta' if c.kind == 'telegram' else '' }}">{{ "E-mail" if c.kind == "email" else "Telegram" }}</span></td>
+        <td class="mono">{{ c.value }}</td>
+        <td>{% if c.owner_domain %}<a class="chip" href="/domains/{{ c.owner_domain.id }}/edit">{{ c.owner_domain.name }}</a>{% endif %}</td>
+        <td>
+          <div class="actions" style="justify-content:flex-end">
+            <form method="post" action="/contacts/{{ c.id }}/test">
+              <input type="hidden" name="csrf" value="{{ csrf_token(request) }}">
+              <button class="btn sm" type="submit" title="Enviar mensagem de teste">{{ icon("send") }} Testar</button>
+            </form>
+            <form method="post" action="/contacts/{{ c.id }}/share">
+              <input type="hidden" name="csrf" value="{{ csrf_token(request) }}">
+              <button class="btn ghost sm" type="submit" title="Mover para os contatos cadastrados, para usar em outros domínios">{{ icon("users") }} Tornar cadastrado</button>
+            </form>
+          </div>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}<p class="muted">Nenhum. Para criar, digite o destino no formulário do domínio, em "E-mails só deste domínio" ou "Chats do Telegram só deste domínio".</p>{% endif %}
 </section>
 {% endblock %}

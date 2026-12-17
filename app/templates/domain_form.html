@@ -72,22 +72,26 @@
   <section class="panel">
     <div class="panel-head"><h2>Destinatários dos alertas</h2><a class="hint" href="/contacts">gerenciar contatos →</a></div>
     <div class="form">
-      {% if contacts %}
-      <div class="checklist">
-        {% for c in contacts %}
-        <label><input type="checkbox" name="contact_ids" value="{{ c.id }}" {{ "checked" if c.id in selected_ids }}> <span>{{ "✉" if c.kind == "email" else "✈" }}</span> <span style="min-width:0;overflow:hidden;text-overflow:ellipsis">{{ c.label }}</span></label>
-        {% endfor %}
+      <div class="field">
+        <label>Contatos cadastrados</label>
+        {% if contacts %}
+        <div class="checklist">
+          {% for c in contacts %}
+          <label><input type="checkbox" name="contact_ids" value="{{ c.id }}" {{ "checked" if c.id in selected_ids }}> <span>{{ "✉" if c.kind == "email" else "✈" }}</span> <span style="min-width:0;overflow:hidden;text-overflow:ellipsis">{{ c.label }}</span></label>
+          {% endfor %}
+        </div>
+        <span class="help">Contatos da página Contatos: podem ser marcados em vários domínios.</span>
+        {% else %}<p class="muted" style="margin:0">Nenhum contato cadastrado. Cadastre em <a href="/contacts">Contatos</a> os destinos que valem para vários domínios.</p>{% endif %}
       </div>
-      {% else %}<p class="muted" style="margin:0">Nenhum contato cadastrado ainda. Adicione abaixo.</p>{% endif %}
       <div class="row">
         <div class="field">
-          <label for="ne">Novos e-mails</label>
-          <textarea id="ne" name="new_emails" placeholder="infra@empresa.com.br, diretoria@empresa.com.br">{{ form.get('new_emails', '') if form is defined and form else '' }}</textarea>
-          <span class="help">Separe por vírgula ou quebra de linha.</span>
+          <label for="oe">E-mails só deste domínio</label>
+          <textarea id="oe" name="own_emails" placeholder="infra@empresa.com.br, diretoria@empresa.com.br">{{ own_emails }}</textarea>
+          <span class="help">Recebem alertas apenas deste domínio e não aparecem nos outros. Separe por vírgula ou quebra de linha.</span>
         </div>
         <div class="field">
-          <label for="nt">Novos chats do Telegram</label>
-          <textarea id="nt" name="new_telegrams" placeholder="111111111, -10022222222">{{ form.get('new_telegrams', '') if form is defined and form else '' }}</textarea>
+          <label for="ot">Chats do Telegram só deste domínio</label>
+          <textarea id="ot" name="own_telegrams" placeholder="111111111, -10022222222">{{ own_telegrams }}</textarea>
           <span class="help">ID do usuário ou do grupo (grupos começam com -100). O bot precisa receber um /start antes.</span>
         </div>
       </div>

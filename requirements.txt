@@ -10,3 +10,4 @@ apscheduler==3.11.3
 itsdangerous==2.2.0
 python-multipart==0.0.33
 cryptography==50.0.2
+alembic==1.20.1

@@ -1,12 +1,12 @@
 """Utilidades compartilhadas das rotas: templates, autenticação, CSRF e flash."""
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from fastapi import Depends, HTTPException, Request
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
 
 from . import auth
-from .config import APP_NAME, APP_VERSION, BASE_DIR, local_tz
+from .config import APP_NAME, APP_TAGLINE, APP_URL, APP_VERSION, BASE_DIR, local_tz
 from .db import get_db
 from .models import User, utcnow
 
@@ -27,7 +27,7 @@ HEALTH = {
     "critical": ("Crítico", "crit"),
     "expired": ("Expirado", "dead"),
     "unknown": ("Sem dados", "muted"),
-    "disabled": ("Pausado", "muted"),
+    "disabled": ("Desativado", "muted"),
 }
 
 
@@ -47,7 +47,7 @@ def _parse(dt):
 def f_date(dt):
     """Datas de registro (WHOIS/SSL) são exibidas no dia oficial, em UTC."""
     d = _parse(dt)
-    return d.astimezone(timezone.utc).strftime("%d/%m/%Y") if d else "—"
+    return d.astimezone(UTC).strftime("%d/%m/%Y") if d else "—"
 
 
 def f_datetime(dt):
@@ -100,9 +100,12 @@ def ring(days, horizon=365) -> float:
     return min(days / horizon, 1.0)
 
 
+from .services.lifecycle import STAGES  # noqa: E402
+
 templates.env.filters.update(date=f_date, datetime=f_datetime, ago=f_ago, age=f_age, days=f_days)
 templates.env.globals.update(
-    APP_NAME=APP_NAME, APP_VERSION=APP_VERSION, HEALTH=HEALTH, ring=ring,
+    APP_NAME=APP_NAME, APP_VERSION=APP_VERSION, APP_TAGLINE=APP_TAGLINE, APP_URL=APP_URL,
+    HEALTH=HEALTH, ring=ring, STAGE_LABELS={k: v[0] for k, v in STAGES.items()},
     csrf_token=auth.csrf_token,
 )
 

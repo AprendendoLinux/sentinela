@@ -19,7 +19,7 @@
 <div class="flash"><div class="warn" role="alert">Há contatos cadastrados, mas o canal {{ channel_warnings|join(" e ") }} não está configurado. Esses alertas <b>não serão enviados</b>. <a href="/settings">Configurar agora →</a></div></div>
 {% endif %}
 <section class="kpis" aria-label="Resumo">
-  <div class="kpi total"><div class="label">Domínios</div><div class="value">{{ total }}</div><div class="sub">{{ stats.disabled }} pausado(s)</div></div>
+  <div class="kpi total"><div class="label">Domínios</div><div class="value">{{ total }}</div><div class="sub">{{ stats.disabled }} desativado(s) · {{ paused_count }} com alertas pausados</div></div>
   <div class="kpi ok"><div class="label">Operacionais</div><div class="value">{{ stats.ok }}</div><div class="sub">fora da janela de alerta</div></div>
   <div class="kpi warn"><div class="label">Atenção</div><div class="value">{{ stats.warning }}</div><div class="sub">dentro do limite</div></div>
   <div class="kpi crit"><div class="label">Críticos</div><div class="value">{{ stats.critical }}</div><div class="sub">≤ 7 dias ou SSL ≤ 3</div></div>

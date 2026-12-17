@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Whois Notification — tema "Mission Control"
+   Sentinela — tema "Mission Control"
    ========================================================================== */
 @font-face { font-family: "Orbitron"; font-weight: 600; font-display: swap; src: url("../fonts/orbitron-latin-600-normal.woff2") format("woff2"); }
 @font-face { font-family: "Orbitron"; font-weight: 800; font-display: swap; src: url("../fonts/orbitron-latin-800-normal.woff2") format("woff2"); }
@@ -380,3 +380,15 @@ details.edit { margin-top: 6px; }
 details.edit > summary { cursor: pointer; color: var(--cyan); font-size: 12px; list-style: none; }
 details.edit > summary::-webkit-details-marker { display: none; }
 details.edit[open] > summary { margin-bottom: 10px; }
+
+/* ---- Pausa de alertas, estágio do domínio e rodapé (v4) ---- */
+.btn.warn { --c: var(--warn); color: var(--warn); border-color: color-mix(in srgb, var(--warn) 45%, transparent); }
+.btn.warn:hover { background: color-mix(in srgb, var(--warn) 12%, transparent); }
+.badge.paused { --c: var(--violet); }
+.paused-t { color: var(--violet); }
+.flash .paused { color: var(--violet); border-color: color-mix(in srgb, var(--violet) 35%, transparent); background: color-mix(in srgb, var(--violet) 8%, transparent); }
+.app-footer { padding: 18px 28px 26px; font-size: 12px; color: var(--text-faint); text-align: center; border-top: 1px solid var(--line); }
+.app-footer a { color: var(--cyan); text-decoration: none; }
+.app-footer a:hover { text-decoration: underline; }
+.auth-card .app-footer { border-top: 0; padding: 16px 0 0; }
+.revealed { font-family: var(--font-mono); font-size: 18px; letter-spacing: 1px; color: var(--cyan); user-select: all; }

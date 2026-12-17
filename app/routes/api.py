@@ -22,6 +22,7 @@ def _summary(d: Domain) -> dict:
         "http_ms": d.http_ms, "email_score": d.email_score,
         "last_checked_at": d.last_checked_at.isoformat() if d.last_checked_at else None,
         "last_error": d.last_error,
+        "lifecycle": d.lifecycle, "alerts_paused": d.alerts_paused,
     }
 
 

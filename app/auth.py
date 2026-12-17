@@ -35,6 +35,18 @@ def verify_password(password: str, stored: str) -> bool:
         return False
 
 
+_DUMMY_HASH: str | None = None
+
+
+def burn_password_time(password: str) -> None:
+    """Gasta o mesmo tempo de uma verificação real quando o usuário não existe (evita descobrir
+    usuários válidos pelo tempo de resposta do login)."""
+    global _DUMMY_HASH
+    if _DUMMY_HASH is None:
+        _DUMMY_HASH = hash_password("sentinela-dummy")
+    verify_password(password, _DUMMY_HASH)
+
+
 def user_count(db: Session) -> int:
     return db.scalar(select(func.count(User.id))) or 0
 
@@ -125,21 +137,25 @@ def find_reset(db: Session, token: str) -> PasswordReset | None:
 # ------------------------------------------------- Limite de tentativas ----
 _FAILS: dict[str, list[float]] = {}
 _WINDOW, _MAX_FAILS = 600, 8
+MAX_FAILS_PER_IP = 30  # várias contas a partir do mesmo IP
 
 
 def _recent(key: str) -> list[float]:
     now = time.time()
     hits = [t for t in _FAILS.get(key, []) if now - t < _WINDOW]
-    _FAILS[key] = hits
+    if hits:
+        _FAILS[key] = hits
+    else:
+        _FAILS.pop(key, None)  # não acumula chaves velhas na memória
     return hits
 
 
-def too_many_attempts(key: str) -> bool:
-    return len(_recent(key)) >= _MAX_FAILS
+def too_many_attempts(key: str, limit: int = _MAX_FAILS) -> bool:
+    return len(_recent(key)) >= limit
 
 
 def register_failure(key: str) -> None:
-    _recent(key).append(time.time())
+    _FAILS[key] = [*_recent(key), time.time()]
 
 
 def clear_failures(key: str) -> None:

@@ -1,334 +1,261 @@
-# 🌐 Whois Notification
+# 🛡️ Sentinela
 
-[![Docker Image Version](https://img.shields.io/docker/v/aprendendolinux/whois-notification?sort=semver)](https://hub.docker.com/r/aprendendolinux/whois-notification)
-[![Docker Pulls](https://img.shields.io/docker/pulls/aprendendolinux/whois-notification)](https://hub.docker.com/r/aprendendolinux/whois-notification)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![Imagem Docker](https://img.shields.io/badge/ghcr.io-aprendendolinux%2Fsentinela-00e5ff?logo=docker)](https://github.com/AprendendoLinux/sentinela/pkgs/container/sentinela)
+[![Testes](https://github.com/AprendendoLinux/sentinela/actions/workflows/testes.yml/badge.svg)](https://github.com/AprendendoLinux/sentinela/actions/workflows/testes.yml)
+[![Licença: MIT](https://img.shields.io/badge/Licen%C3%A7a-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
-Bem-vindo ao repositório oficial do **Whois Notification**!
-Um sistema conteinerizado para monitoramento pró-ativo de domínios, com **painel web**, **panorama completo de cada domínio** (WHOIS, DNS, e-mail, SSL e HTTP), **detecção de mudanças suspeitas** e alertas por **Telegram** e **e-mail**.
+**Sentinela** vigia os seus domínios e avisa antes que algo dê errado: expiração do registro, certificado
+SSL vencendo, mudança suspeita de nameserver ou registrador, domínio suspenso, em processo de liberação ou
+disponível para qualquer pessoa registrar. Tem painel web, vários usuários e alertas por **e-mail** e **Telegram**.
 
-Repositório Oficial: [https://github.com/AprendendoLinux/whois-notification](https://github.com/AprendendoLinux/whois-notification)
-
----
-
-## 📖 Índice
-
-1. [Introdução e Motivação](#-introdução-e-motivação)
-2. [Novidades da versão 3](#-novidades-da-versão-3)
-3. [Arquitetura do Sistema](#-arquitetura-do-sistema)
-4. [Funcionalidades](#-funcionalidades)
-5. [Pré-requisitos](#-pré-requisitos)
-6. [Guia de Implantação (Quick Start)](#-guia-de-implantação-quick-start)
-7. [Multiusuário e administração](#-multiusuário-e-administração)
-8. [Referência do docker-compose.yml](#-referência-do-docker-composeyml)
-9. [Variáveis de Ambiente](#-variáveis-de-ambiente)
-10. [Política de Alertas](#-política-de-alertas)
-11. [Detecção de Mudanças](#-detecção-de-mudanças)
-12. [Segurança](#-segurança)
-13. [Desenvolvimento Local](#-desenvolvimento-local)
-14. [Troubleshooting](#-troubleshooting)
-15. [Contribuição](#-contribuição)
+Site: **https://sentinela.henrique.tec.br**
 
 ---
 
-## 🎯 Introdução e Motivação
+## Índice
 
-Perder a data de renovação de um domínio estratégico é um dos incidentes mais críticos para qualquer infraestrutura de TI, podendo resultar em indisponibilidade imediata de sites corporativos, falhas na entrega de e-mails, perda de confiança de clientes e, em casos extremos, o sequestro do domínio por terceiros.
-
-O **Whois Notification** foi projetado para mitigar esse risco de forma definitiva. Ele consulta diariamente os servidores de registro (WHOIS), o DNS, o certificado TLS e o site de cada domínio, e orquestra o envio de alertas multicanal (Telegram e e-mail HTML) com antecedência parametrizável.
-
----
-
-## 🆕 Novidades da versão 3
-
-* **Banco MySQL** (`mysql:latest`) no lugar do SQLite. Na primeira execução, com o banco vazio, todas as tabelas são criadas automaticamente.
-* **Multiusuário:** cada usuário tem seus próprios domínios, contatos, remetentes SMTP, bots do Telegram, agendamento e histórico. Um usuário nunca vê os dados do outro.
-* **Área do administrador:** criar e excluir usuários, tornar ou revogar administrador, desativar/reativar, gerar senha temporária e configurar o sistema.
-* **Tudo pela interface:** a única configuração por ambiente é a conexão com o banco. SMTP, Telegram, fuso horário e agendamento são feitos dentro do sistema.
-* **Primeiro acesso seguro:** o usuário `admin` nasce com senha aleatória exibida nos logs do contêiner e a troca é obrigatória no primeiro login.
-* **Recuperação de senha por e-mail** ("esqueci minha senha"). O e-mail é obrigatório no cadastro.
-* **E-mails com a identidade do sistema:** visual escuro/neon e o logotipo do próprio Whois Notification.
+1. [Novidades da versão 4](#-novidades-da-versão-4)
+2. [Funcionalidades](#-funcionalidades)
+3. [Instalação](#-instalação)
+4. [Proxy reverso (NPM) e Cloudflare](#-proxy-reverso-npm-e-cloudflare)
+5. [Atualizando da versão 3.x](#-atualizando-da-versão-3x)
+6. [Variáveis de ambiente](#-variáveis-de-ambiente)
+7. [Política de alertas](#-política-de-alertas)
+8. [Estágios do domínio](#-estágios-do-domínio)
+9. [Segurança](#-segurança)
+10. [Desenvolvimento](#-desenvolvimento)
+11. [Solução de problemas](#-solução-de-problemas)
 
 ---
 
-## 🏗 Arquitetura do Sistema
+## 🆕 Novidades da versão 4
 
-```text
-                         +--------------------------------------+
-  Navegador  <---------> |  Container Docker (Python 3.12)      |
-  (painel web)           |                                      |
-                         |  FastAPI ── interface + API JSON     | ----> WHOIS (Registro.br, Verisign, ...)
-                         |  APScheduler ── varredura diária     | ----> DNS (A, AAAA, NS, MX, TXT, CAA, DS)
-                         |  Coletores ── WHOIS/DNS/SSL/HTTP     | ----> Porta 443 (certificado TLS)
-                         |  Notificador ── e-mail / Telegram    | ----> HTTP(S) do site
-                         +---------+-----------+----------+
-                                   |                      |            ----> API do Telegram / Servidor SMTP
-                         MySQL (container `db`)     /app/data (volume)
-                         usuários, domínios,        ├── .secret_key (sessões)
-                         histórico, remetentes      └── .enc_key    (criptografia dos segredos)
-```
-
-| Componente | Tecnologia |
-|---|---|
-| Backend e API | FastAPI + Uvicorn |
-| Banco de dados | MySQL (SQLAlchemy 2 + PyMySQL; tabelas criadas automaticamente) |
-| Agendador | APScheduler (no mesmo processo) |
-| Interface | Jinja2, HTMX, Alpine.js e ECharts, servidos localmente (funciona sem internet) |
+* **Novo nome: Sentinela.** A imagem é `ghcr.io/aprendendolinux/sentinela`.
+* **Estágios do domínio:** o Sentinela sabe quando o domínio está ativo, expirado, suspenso (*on-hold*), em
+  resgate (*redemption*), com exclusão pendente (*pendingDelete*), **em processo de liberação** (registro.br) ou
+  **disponível para registro**, e avisa a cada mudança.
+* **Pausar alertas:** quando o domínio entra na reta final e os avisos viram diários, o botão **Pausar alertas**
+  silencia os lembretes. Domínio pausado só manda mensagem quando o **status muda**.
+* **Contatos exclusivos por domínio:** e-mails e chats digitados no formulário do domínio valem só para ele.
+  Os contatos que servem para vários domínios ficam em **Contatos**.
+* **Migrações automáticas (Alembic):** o banco é atualizado sozinho na subida, inclusive vindo da 3.x.
+* **Segurança:** IP real do cliente só é aceito de proxies confiáveis (NPM e Cloudflare), proteção contra SSRF,
+  limite de tentativas por IP, login com tempo constante e senha temporária fora do cookie.
+* **Menos carga no registro.br:** uma consulta por domínio `.br` (antes eram duas ou mais), intervalo mínimo entre
+  consultas e cache dos contatos. Reiniciar o contêiner não dispara mais uma varredura completa.
+* **Testes automatizados** (pytest + ruff) na CI e imagem para `amd64` e `arm64`.
 
 ---
 
 ## ✨ Funcionalidades
 
-* **Monitoramento Universal:** suporte a praticamente qualquer TLD (`.com`, `.com.br`, `.net`, `.dev`, `.online`, etc.).
-* **Panorama por domínio:**
-  * **WHOIS:** registrador, titular, datas, status EPP, nameservers e DNSSEC.
-  * **DNS:** registros A, AAAA, NS, MX, TXT, CAA e SOA.
-  * **E-mail:** análise de SPF, DMARC e DKIM, com nota de 0 a 100.
-  * **SSL/TLS:** emissor, validade, cadeia confiável, nomes cobertos, protocolo e chave.
-  * **HTTP:** status, tempo de resposta, redirecionamentos e cabeçalhos de segurança.
-  * **Histórico:** gráfico de tempo de resposta, linha do tempo de mudanças e lista de varreduras.
-* **Granularidade de Alertas:** cada domínio tem sua janela de alerta de expiração e de SSL.
-* **Remetentes por usuário:** vários servidores SMTP e bots do Telegram, com um padrão e a opção de escolher outro em cada domínio.
-* **Contatos reutilizáveis:** um e-mail ou chat do Telegram pode receber alertas de vários domínios. Cada contato tem um botão "Testar".
-* **Escalonamento de Severidade:** os alertas mudam de tom e de cor quando o domínio está perto de expirar ou já expirou.
-* **Registro de eventos:** todos os envios, com sucesso ou falha, ficam registrados e aparecem na interface.
+* **Panorama por domínio:** WHOIS (registrador, titular, datas, status EPP, nameservers, DNSSEC e contatos),
+  DNS (A, AAAA, NS, MX, TXT, CAA, SOA), segurança de e-mail (SPF, DMARC, DKIM, nota de 0 a 100), certificado
+  TLS e HTTP (status, tempo de resposta, redirecionamentos e cabeçalhos de segurança).
+* **Detecção de mudanças:** nameservers, registrador, status, MX, registros A/AAAA, DNSSEC e emissor do
+  certificado. Mudança de nameserver ou registrador é **confirmada com uma segunda consulta** antes de virar
+  alerta (evita falso alarme de sequestro).
+* **Multiusuário:** cada usuário tem seus domínios, contatos, remetentes SMTP, bots do Telegram, agendamento e
+  histórico. Um usuário nunca vê os dados de outro.
+* **Remetentes e contatos:** vários servidores SMTP e bots do Telegram, com um padrão e a opção de escolher outro
+  em cada domínio. Cada contato tem um botão **Testar**.
+* **Registro de eventos:** todo envio, com sucesso ou falha, fica registrado.
 
 ---
 
-## 🛠 Pré-requisitos
+## 🚀 Instalação
 
-* Servidor **Linux** com **Docker Engine** (20.10+) e **Docker Compose** V2.
-* Opcional: acesso a um servidor **SMTP** (Mailcow, Postfix, Gmail com senha de app, SendGrid...).
-* Opcional: um **bot do Telegram** criado pelo @BotFather.
-
----
-
-## 🚀 Guia de Implantação (Quick Start)
-
-### Passo 1: Preparar os diretórios
+Requisitos: Linux com Docker Engine 20.10+ e Docker Compose V2.
 
 ```bash
-sudo mkdir -p /srv/whois/app /srv/whois/mysql
+sudo mkdir -p /srv/sentinela/app /srv/sentinela/mysql
 ```
 
-### Passo 2: Criar o `docker-compose.yml`
+Use o [`docker-compose.yml`](docker-compose.yml) do repositório (troque as senhas) e suba pelo **Portainer**
+(Stacks) ou com `docker compose up -d`. Ele já liga o Sentinela à rede externa `echelon`, onde fica o proxy
+reverso, e **não publica porta** no servidor.
 
-Veja a [referência abaixo](#-referência-do-docker-composeyml). Troque as senhas do banco.
-
-### Passo 3: Subir o serviço
-
-```bash
-docker compose up -d
-```
-
-### Passo 4: Primeiro acesso
-
-Pegue a senha gerada para o `admin` nos logs:
-
-```bash
-docker compose logs whois_notification | grep -A4 "PRIMEIRO ACESSO"
-```
-
-Abra `http://SEU_SERVIDOR:8000`, entre como `admin` e, na tela seguinte, informe seu **e-mail** e defina uma **nova senha**. O sistema não deixa seguir antes disso.
-
-Depois:
-1. Em **Sistema** (menu do administrador), configure o SMTP usado na recuperação de senha, o fuso horário e a URL pública.
-2. Em **Usuários**, crie as contas das demais pessoas.
-3. Cada usuário cadastra seus **Remetentes** (SMTP e bots do Telegram), seus **Contatos** e seus **domínios**.
-
-### Passo 5: Acompanhar os logs
-
-```bash
-docker compose logs -f
-```
-
----
-
-## 👥 Multiusuário e administração
-
-| Ação | Quem faz |
-|---|---|
-| Cadastrar domínios, contatos, remetentes SMTP/Telegram, agendamento | Cada usuário, só para si |
-| Criar/excluir usuários, tornar/revogar administrador, desativar/reativar, gerar senha temporária | Administrador (menu **Usuários**) |
-| Fuso horário, URL pública e SMTP do sistema | Administrador (menu **Sistema**) |
-
-* Usuários novos recebem uma **senha temporária** (definida pelo administrador ou gerada) e são obrigados a trocá-la no primeiro login.
-* O sistema sempre mantém pelo menos **um administrador ativo**, e ninguém pode excluir, desativar ou rebaixar a si mesmo.
-* Excluir um usuário apaga também todos os seus dados.
-* **Esqueci minha senha:** o link é enviado ao e-mail da conta e vale por 1 hora, uso único. Usa o SMTP do sistema; se ele não estiver configurado, usa o remetente SMTP do próprio usuário.
-* **Perdeu a senha do admin e não há e-mail configurado?** Gere uma nova senha temporária:
-  ```bash
-  docker exec whois_notification python -m app.cli reset-admin
-  ```
-
----
-
-## ⚙️ Referência do docker-compose.yml
+Sem proxy reverso, para testar, troque a seção `networks` do serviço `sentinela` por:
 
 ```yaml
-services:
-  whois_notification:
-    image: ghcr.io/aprendendolinux/whois-notification:latest
-    container_name: whois_notification
     ports:
       - "8000:8000"
-    volumes:
-      # Chaves geradas no primeiro boot (sessão e criptografia dos segredos).
-      # Faça backup junto com o banco: sem elas, as senhas SMTP/tokens salvos não podem ser lidas.
-      - /srv/whois/app:/app/data
-    environment:
-      - DB_HOST=db
-      - DB_PORT=3306
-      - DB_NAME=whois
-      - DB_USER=whois
-      - DB_PASSWORD=troque_esta_senha
-    restart: unless-stopped
-
-  db:
-    image: mysql:latest
-    container_name: whois_db
-    environment:
-      - MYSQL_DATABASE=whois
-      - MYSQL_USER=whois
-      - MYSQL_PASSWORD=troque_esta_senha
-      - MYSQL_ROOT_PASSWORD=troque_a_senha_root
-    volumes:
-      - /srv/whois/mysql:/var/lib/mysql
-    restart: unless-stopped
 ```
 
-> **Importante:** o agendador roda dentro do processo da aplicação. Mantenha **um único container** (e um único worker) por banco de dados.
+**Primeiro acesso:** a senha do `admin` aparece nos logs.
+
+```bash
+docker logs sentinela 2>&1 | grep -A4 "PRIMEIRO ACESSO"
+```
+
+Entre como `admin`, informe seu e-mail e troque a senha. Depois, em **Sistema**, configure o SMTP do sistema
+(recuperação de senha), o fuso horário e a URL pública. Em **Usuários**, crie as contas das demais pessoas.
+
+> **Importante:** o agendador roda dentro do processo da aplicação. Mantenha **um único contêiner** por banco.
 
 ---
 
-## 🔧 Variáveis de Ambiente
+## 🌐 Proxy reverso (NPM) e Cloudflare
 
-Somente a conexão com o banco é configurada por ambiente. **Todo o resto é feito dentro do sistema.**
+**Não é preciso API nem token da Cloudflare.** O Sentinela descobre o IP real do visitante sozinho:
+
+1. Ele só lê `X-Forwarded-For` e `X-Forwarded-Proto` quando a conexão vem de um **proxy confiável**
+   (`TRUSTED_PROXIES`; o padrão cobre as redes privadas, onde ficam as redes Docker e o NPM).
+2. O `X-Forwarded-For` é lido da direita para a esquerda, pulando os proxies confiáveis e as **faixas de IP
+   oficiais da Cloudflare** (`TRUST_CLOUDFLARE=1`). O primeiro endereço que sobra é o visitante.
+3. Um `X-Forwarded-For` inventado pelo visitante fica sempre à esquerda, então nunca é usado. Isso mantém o
+   limite de tentativas de login funcionando.
+
+No **Nginx Proxy Manager**: crie o *proxy host* apontando para `http://sentinela:8000`, com SSL e "Force SSL".
+Não precisa de configuração avançada.
+
+Na **Cloudflare**: o registro pode ficar com a nuvem laranja (proxy) ligada. Use o modo SSL
+**Full (strict)**. As faixas da Cloudflare vêm embutidas no código (`app/proxy.py`). Se um dia a Cloudflare
+publicar faixas novas em <https://www.cloudflare.com/ips/>, basta atualizar a lista.
+
+> Se você publicar a porta 8000 direto (sem proxy), restrinja `TRUSTED_PROXIES` a `127.0.0.1/32`.
+
+---
+
+## ⬆️ Atualizando da versão 3.x
+
+1. **Faça backup** do banco (`mysqldump`) e da pasta de dados (`.secret_key` e `.enc_key`).
+2. No Portainer, edite a stack e troque **só a imagem** por `ghcr.io/aprendendolinux/sentinela:4.0.0`.
+   Mantenha as variáveis `DB_*` e os volumes que você já usa: os nomes padrão mudaram (`sentinela`), mas os
+   valores informados no compose continuam valendo.
+3. Ao subir, o Sentinela reconhece o banco da 3.x, marca a revisão base e aplica a migração da 4.0:
+   ```
+   [*] Banco da versão 3.x encontrado: marcando a revisão base 0001.
+   [*] Migração 0002: N contato(s) passaram a ser exclusivos do seu domínio.
+   ```
+4. Contatos **sem nome** usados por **um único domínio** passam a ser exclusivos dele (vieram do formulário do
+   domínio). Os que têm nome ou estão em vários domínios continuam em **Contatos**. Em **Contatos**, o botão
+   **Tornar cadastrado** devolve um contato exclusivo à lista geral.
+5. Todos vão precisar entrar de novo: o cookie de sessão mudou de nome.
+6. Tire o `--forwarded-allow-ips` se você o colocou em algum `command:` próprio: agora o app cuida disso.
+
+---
+
+## 🔧 Variáveis de ambiente
 
 | Variável | Padrão | Descrição |
 |---|---|---|
 | `DB_HOST` | `db` | Host do MySQL |
 | `DB_PORT` | `3306` | Porta do MySQL |
-| `DB_NAME` | `whois` | Nome do banco |
-| `DB_USER` | `whois` | Usuário do banco |
+| `DB_NAME` | `sentinela` | Nome do banco |
+| `DB_USER` | `sentinela` | Usuário do banco |
 | `DB_PASSWORD` | — | Senha do banco |
+| `TRUSTED_PROXIES` | redes privadas e loopback | Proxies dos quais o app aceita `X-Forwarded-*` (CIDRs separados por vírgula) |
+| `TRUST_CLOUDFLARE` | `1` | Considera as faixas da Cloudflare como proxies ao ler o `X-Forwarded-For` |
+| `ALLOW_PRIVATE_TARGETS` | `0` | `1` permite monitorar domínios que apontam para IPs internos (desliga a proteção contra SSRF) |
 
-Fuso horário, URL pública e SMTP do sistema: **Sistema** (administrador). Horário da varredura e política de alertas: **Configurações** (cada usuário).
+Todo o resto (SMTP, Telegram, fuso, agendamento) é configurado pela interface.
 
 ---
 
-## 🚨 Política de Alertas
+## 🚨 Política de alertas
 
-A cada varredura, para a expiração do domínio e para a do certificado SSL:
+Para a expiração do domínio e a do certificado SSL:
 
 1. **Fora da janela** (dias restantes acima do limite do domínio): nenhum alerta.
-2. **Ao entrar na janela:** o primeiro alerta é enviado imediatamente.
-3. **Marcos** (padrão `60, 45, 30, 15, 7`): um novo alerta a cada marco cruzado. Se a varredura do dia exato falhar, o alerta sai na próxima.
-4. **Reta final** (padrão: 7 dias ou menos) e **depois de expirado:** um alerta por dia, sem parar, para garantir a recuperação durante o *Redemption Grace Period*.
+2. **Ao entrar na janela:** o primeiro alerta sai na hora.
+3. **Marcos** (padrão `60, 45, 30, 15, 7`): um alerta a cada marco cruzado.
+4. **Reta final** (padrão: 7 dias ou menos) e **depois de expirado:** um alerta por dia.
 5. **Nunca** mais de um alerta do mesmo tipo por dia. Quando o domínio é renovado, o ciclo recomeça.
 
-Os marcos e o limite diário são ajustáveis por usuário em **Configurações**. Canais sem remetente cadastrado são ignorados, e o painel mostra um aviso.
+**Mudança de status ou de estágio** (ex.: `published` → `on-hold`, ativo → expirado → liberação → disponível)
+sempre gera alerta, **mesmo com os alertas pausados**.
 
-### Perfis de alerta
+### ⏸️ Pausar alertas
 
-* 🟡 **Preventivo:** o domínio ou certificado expira em X dias.
-* 🔴 **Crítico:** faltam 7 dias ou menos, ou já expirou ("renove IMEDIATAMENTE").
-* 🔁 **Mudança:** alteração de nameserver, registrador, status perigoso (`clientHold`, `serverHold`, `redemptionPeriod`, `pendingDelete`), MX ou DNSSEC desativado.
+O botão **Pausar alertas**, no panorama do domínio, suspende os lembretes de expiração, de SSL e de mudanças
+técnicas (NS, MX...). O domínio continua sendo verificado todo dia, e você só recebe mensagem quando o status
+dele mudar. **Retomar alertas** volta ao normal.
 
 ---
 
-## 🕵️ Detecção de Mudanças
+## 🧭 Estágios do domínio
 
-Cada varredura é comparada com a anterior. As mudanças aparecem na linha do tempo do domínio e no painel. As de severidade **crítica** ou **atenção** geram alerta, e isso pode ser desligado em Configurações.
+| Estágio | Como é detectado |
+|---|---|
+| Ativo | Registrado e dentro da validade |
+| Suspenso (on-hold) | Status `clientHold`, `serverHold`, `on-hold`... |
+| Expirado | Data de expiração no passado (no `.br`: "congelado") |
+| Em resgate | Status `redemptionPeriod` / `pendingRestore` (gTLDs) |
+| Exclusão pendente | Status `pendingDelete`: o domínio será apagado em poucos dias |
+| Em processo de liberação | Domínio presente na [lista pública do registro.br](https://registro.br/dominio/lista-processo-liberacao.txt) |
+| Disponível para registro | WHOIS responde "não encontrado", confirmado pelo **RDAP** e por uma segunda consulta |
 
-Alguns servidores WHOIS respondem com dados diferentes conforme o servidor consultado (registro x registrador). Para evitar **falsos alertas de sequestro**, toda mudança de nameserver ou registrador é **confirmada com uma segunda consulta** antes de ser aceita.
+Funciona em qualquer TLD que publique WHOIS/RDAP. O processo de liberação é específico do registro.br. Nos gTLDs
+(`.com`, `.net`...), o equivalente é *redemption* → *pendingDelete* → disponível.
 
 ---
 
 ## 🔒 Segurança
 
-* A interface exige login. As senhas são armazenadas com hash **scrypt**, e há limite de tentativas de login e de recuperação.
-* Todos os formulários têm proteção **CSRF**, e o cookie de sessão é `HttpOnly`, `SameSite=Lax` e `Secure` automaticamente quando acessado por HTTPS.
-* Cada consulta é filtrada pelo usuário logado: um usuário não acessa domínios, contatos ou remetentes de outro, nem pela API.
-* Senhas SMTP e tokens do Telegram são **criptografados** (Fernet) no banco e nunca exibidos na interface. A chave fica em `/app/data/.enc_key`.
-* Redefinição de senha: token aleatório de uso único, guardado só como hash, válido por 1 hora.
-* Para acesso pela internet, coloque um proxy reverso com HTTPS na frente (Nginx, Traefik, Caddy) e informe a URL pública em **Sistema**.
+* Senhas com hash **scrypt**. O login leva o mesmo tempo com usuário existente ou não, e há limite de tentativas
+  por usuário e por IP.
+* **CSRF** em todos os formulários. O cookie de sessão é `HttpOnly` e `SameSite=Lax`, e vira `Secure` sozinho
+  atrás de HTTPS.
+* Cada consulta é filtrada pelo usuário logado, inclusive na API.
+* Senhas SMTP e tokens do Telegram ficam **criptografados** (Fernet). Na subida, o app confere se a chave
+  `/app/data/.enc_key` é a mesma que gravou os segredos e avisa nos logs se não for.
+* **SSRF:** as verificações de SSL e HTTP (inclusive redirecionamentos) não conectam em IPs privados, de loopback
+  ou link-local.
+* A senha temporária criada pelo administrador aparece só na tela, uma vez. Ela não passa pelo cookie.
 
 ---
 
-## 💻 Desenvolvimento Local
+## 💻 Desenvolvimento
 
 ```bash
-docker run -d --name whois-mysql -p 3306:3306 -e MYSQL_DATABASE=whois -e MYSQL_USER=whois \
-  -e MYSQL_PASSWORD=dev -e MYSQL_ROOT_PASSWORD=dev mysql:latest
-python3 -m venv .venv
-.venv/bin/pip install -r requirements.txt
-DB_HOST=127.0.0.1 DB_PASSWORD=dev .venv/bin/uvicorn app.main:app --reload --port 8000
+docker build -f Dockerfile.dev -t sentinela-dev .
+docker run --rm -v "$PWD":/src -w /src -e DB_HOST=SEU_MYSQL -e DB_USER=root -e DB_PASSWORD=... \
+  sentinela-dev sh -c "ruff check . && pytest -q"
 ```
 
-* A senha inicial do `admin` aparece no terminal.
-* Documentação da API: `http://localhost:8000/api/docs` (exige login).
-* Não há migrações: as tabelas são criadas automaticamente quando não existem.
-
-Estrutura:
+* Os testes usam o banco `sentinela_test`, que é **apagado e recriado** a cada rodada.
+* Nova coluna ou tabela: altere `app/models.py` e gere a migração com
+  `alembic revision --autogenerate -m "descrição"`. O teste `test_migrations.py` falha se modelos e
+  migrações divergirem.
+* Documentação da API: `/api/docs` (exige login).
 
 ```text
 app/
-├── main.py              # FastAPI, ciclo de vida, middlewares
-├── models.py            # Tabelas MySQL
-├── db.py                # Engine e criação das tabelas
-├── auth.py              # Senhas, sessão, recuperação, admin inicial
-├── crypto.py            # Criptografia dos segredos
-├── scheduler.py         # Varredura diária por usuário
-├── cli.py               # reset-admin
-├── services/
-│   ├── whois_service.py # Consulta WHOIS normalizada
-│   ├── dns_service.py   # DNS, SPF, DMARC, DKIM, DNSSEC
-│   ├── ssl_service.py   # Certificado TLS
-│   ├── http_service.py  # Disponibilidade HTTP
-│   ├── checker.py       # Orquestração, mudanças e política de alertas
-│   ├── notifier.py      # E-mail e Telegram
-│   ├── senders.py       # Resolução dos remetentes por usuário/domínio
-│   └── settings.py      # Configurações do usuário e do sistema
-├── routes/              # Páginas, administração e API JSON
-└── templates/           # Interface e template do e-mail
+├── main.py            # FastAPI, ciclo de vida e middlewares
+├── proxy.py           # IP real atrás de NPM/Cloudflare
+├── forms.py           # Validação dos formulários (Pydantic)
+├── models.py, db.py   # Tabelas e migrações automáticas
+├── migrations/        # Alembic
+├── routes/            # auth, painel, domínios, contatos, remetentes, conta, admin, API
+└── services/
+    ├── whois_service.py   # WHOIS + RDAP, domínio livre
+    ├── registrobr.py      # Consultas ao registro.br e lista de liberação
+    ├── lifecycle.py       # Estágios do domínio
+    ├── checker.py         # Orquestração, mudanças e política de alertas
+    ├── netguard.py        # Proteção contra SSRF
+    └── dns/ssl/http_service.py, notifier.py, senders.py, settings.py
 ```
 
 ---
 
-## 🛠 Troubleshooting
+## 🛠 Solução de problemas
 
-**1. "Não foi possível obter os dados" / WHOIS falhou.**
-Alguns TLDs (ex.: `.ai`, `.io`) limitam consultas. Veja o erro na aba *Histórico* do domínio. Os outros coletores (DNS, SSL, HTTP) continuam funcionando, e o último valor conhecido é mantido.
+**WHOIS falhou.** Alguns TLDs (`.ai`, `.io`) limitam consultas. O erro aparece na aba *Histórico*, e os outros
+coletores continuam funcionando.
 
-**2. O domínio aparece sem data de expiração.**
-Alguns registros não publicam a data, como domínios diretamente sob `.br` (ex.: `registro.br`). O restante do panorama continua disponível.
+**O domínio aparece sem data de expiração.** Domínios diretamente sob `.br` (ex.: `registro.br`) não expiram.
 
-**3. O e-mail não chega.**
-Use o botão **Testar** em **Remetentes** ou **Contatos**. O erro exato aparece na tela e em **Eventos**. Confira porta e segurança (587 + STARTTLS ou 465 + SSL) e se o provedor exige senha de app. Verifique a caixa de SPAM.
+**O e-mail não chega.** Use **Testar** em Remetentes ou Contatos. O erro exato aparece na tela e em Eventos.
 
-**4. Telegram responde "chat not found".**
-O destinatário precisa enviar `/start` ao bot, ou o bot precisa estar no grupo, antes do primeiro envio.
+**Telegram responde "chat not found".** O destinatário precisa enviar `/start` ao bot antes.
 
-**5. O link de "esqueci minha senha" não chega.**
-Configure o SMTP em **Sistema** (e use **Enviar teste**) ou cadastre um remetente SMTP na conta do usuário. Sem nenhum dos dois, o envio falha e o erro aparece nos logs do contêiner.
+**"Não foi possível decifrar um segredo" nos logs.** A pasta de dados foi trocada ou perdida. Restaure o
+`.enc_key` do backup ou cadastre os remetentes de novo.
 
-**6. DNSSEC aparece como "não assinado", mas o domínio é assinado.**
-A verificação consulta o registro `DS` em resolvers públicos (1.1.1.1, 8.8.8.8, 9.9.9.9). Se o servidor bloquear DNS externo, o resultado pode sair incorreto.
+**"aponta para endereço interno; conexão bloqueada".** O domínio resolve para um IP privado. Se for intencional
+(rede interna), use `ALLOW_PRIVATE_TARGETS=1`.
 
 ---
 
-## 🤝 Contribuição
-
-Contribuições, issues e feature requests são super bem-vindos!
-Sinta-se à vontade para checar a página de [issues](https://github.com/AprendendoLinux/whois-notification/issues).
-
-1. Faça o Fork do projeto.
-2. Crie uma Branch para sua Feature (`git checkout -b feature/AmazingFeature`).
-3. Faça o Commit de suas mudanças (`git commit -m 'Add some AmazingFeature'`).
-4. Faça o Push para a Branch (`git push origin feature/AmazingFeature`).
-5. Abra um Pull Request.
-
----
-
-Desenvolvido com 💻 e ☕ por [AprendendoLinux](https://github.com/AprendendoLinux).
+Desenvolvido por [Henrique Fagundes](https://henrique.tec.br) · Licença MIT

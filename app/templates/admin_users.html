@@ -5,6 +5,13 @@
 {% block heading %}Usuários{% endblock %}
 
 {% block content %}
+{% if revealed %}
+<div class="flash"><div class="ok" role="status">
+  {{ "Usuário criado" if revealed.new else "Nova senha gerada" }}: <b>{{ revealed.username }}</b>. Senha temporária:
+  <span class="revealed">{{ revealed.password }}</span><br>
+  Anote agora: ela não será mostrada de novo. A troca é obrigatória no primeiro login.
+</div></div>
+{% endif %}
 <section class="panel corners">
   <div class="panel-head"><h2>Novo usuário</h2><span class="hint">a senha temporária deve ser trocada no primeiro login</span></div>
   <form class="row" method="post" action="/admin/users" style="align-items:end">

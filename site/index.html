@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sentinela · Vigilância de domínios: expiração, SSL, DNS e alertas</title>
+  <meta name="description" content="Sentinela vigia seus domínios e avisa antes do problema: expiração do registro, certificado SSL, mudança suspeita de DNS, processo de liberação e domínio disponível. Código aberto, roda em Docker.">
+  <meta name="theme-color" content="#04060c">
+  <link rel="canonical" href="https://sentinela.henrique.tec.br/">
+  <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Sentinela · Vigilância de domínios">
+  <meta property="og:description" content="Seus domínios sob vigilância: expiração, SSL, DNS, processo de liberação e alertas por e-mail e Telegram.">
+  <meta property="og:url" content="https://sentinela.henrique.tec.br/">
+  <meta property="og:image" content="https://sentinela.henrique.tec.br/assets/img/painel.webp">
+  <link rel="preload" href="/assets/fonts/orbitron-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/assets/css/site.css">
+</head>
+<body>
+<a class="skip" href="#conteudo">Pular para o conteúdo</a>
+
+<header class="top">
+  <div class="wrap top-in">
+    <a class="brand" href="/" aria-label="Sentinela, página inicial">
+      <svg class="mark" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+        <defs><linearGradient id="lg" x1="0" y1="0" x2="48" y2="48"><stop offset="0" stop-color="#00e5ff"/><stop offset="1" stop-color="#ff2bd6"/></linearGradient></defs>
+        <path d="M24 2 43 13v22L24 46 5 35V13z" stroke="url(#lg)" stroke-width="2"/>
+        <circle cx="24" cy="24" r="11" stroke="#00e5ff" stroke-opacity=".5" stroke-width="1.2"/>
+        <circle cx="24" cy="24" r="5" stroke="#00e5ff" stroke-opacity=".8" stroke-width="1.2"/>
+        <path d="M24 24 33 15" stroke="#00e5ff" stroke-width="2" stroke-linecap="round"/>
+        <circle cx="33" cy="15" r="2.2" fill="#ff2bd6"/>
+      </svg>
+      <span class="brand-name">SENTINELA<small>CONTROLE DE DOMÍNIOS</small></span>
+    </a>
+    <nav class="nav" aria-label="Seções">
+      <a href="#recursos">Recursos</a>
+      <a href="#estagios">Estágios</a>
+      <a href="#telas">Telas</a>
+      <a href="#instalar">Instalar</a>
+      <a class="btn sm ghost" href="https://github.com/AprendendoLinux/sentinela" target="_blank" rel="noopener noreferrer">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="conteudo">
+  <!-- ============================================================ HERO -->
+  <section class="hero wrap">
+    <div class="hero-text">
+      <p class="crumb">// VIGILÂNCIA DE DOMÍNIOS</p>
+      <h1>Seus domínios<br><span class="grad">sob vigilância.</span></h1>
+      <p class="lead">O Sentinela acompanha a expiração do registro, o certificado SSL, o DNS e o status de cada domínio,
+        e avisa por <b>e-mail</b> e <b>Telegram</b> antes que o site saia do ar, os e-mails parem ou alguém registre o seu domínio.</p>
+      <div class="cta">
+        <a class="btn primary" href="#instalar">Instalar em 5 minutos</a>
+        <a class="btn ghost" href="https://github.com/AprendendoLinux/sentinela" target="_blank" rel="noopener noreferrer">Ver o código</a>
+      </div>
+      <ul class="pills" aria-label="Destaques">
+        <li>Código aberto · MIT</li><li>Docker</li><li>Multiusuário</li><li>.br e qualquer TLD</li>
+      </ul>
+    </div>
+    <figure class="shot hero-shot">
+      <img src="/assets/img/painel.webp" width="1600" height="1000" alt="Painel do Sentinela com o radar de expirações, a saúde dos domínios e os cartões de cada domínio monitorado">
+    </figure>
+  </section>
+
+  <!-- ===================================================== POR QUE -->
+  <section class="why wrap">
+    <div class="why-item"><b>Site fora do ar</b><span>Domínio vencido derruba o site no mesmo dia.</span></div>
+    <div class="why-item"><b>E-mail parado</b><span>Sem o domínio, nenhuma mensagem entra ou sai.</span></div>
+    <div class="why-item"><b>Domínio perdido</b><span>Depois da liberação, qualquer pessoa pode registrá-lo.</span></div>
+  </section>
+
+  <!-- ===================================================== RECURSOS -->
+  <section id="recursos" class="wrap section">
+    <p class="crumb">// RECURSOS</p>
+    <h2>Tudo o que importa sobre cada domínio, num lugar só</h2>
+    <div class="grid">
+      <article class="card">
+        <span class="ico" aria-hidden="true">◎</span>
+        <h3>Panorama completo</h3>
+        <p>WHOIS, nameservers, DNSSEC, registros DNS, SPF/DMARC/DKIM com nota de 0 a 100, certificado TLS e resposta HTTP, com histórico e gráfico.</p>
+      </article>
+      <article class="card">
+        <span class="ico" aria-hidden="true">⚑</span>
+        <h3>Alertas que escalam</h3>
+        <p>O primeiro aviso sai ao entrar na janela. Depois vem um a cada marco (60, 45, 30, 15, 7 dias) e um por dia na reta final. Nunca mais de um por dia.</p>
+      </article>
+      <article class="card">
+        <span class="ico" aria-hidden="true">⇢</span>
+        <h3>Estágios do domínio</h3>
+        <p>Detecta quando o domínio fica suspenso, expira, entra em resgate, em processo de liberação no registro.br ou fica disponível para registro.</p>
+      </article>
+      <article class="card">
+        <span class="ico" aria-hidden="true">❚❚</span>
+        <h3>Pausar alertas</h3>
+        <p>Decidiu não renovar? Pause os lembretes diários. O Sentinela continua de olho e só avisa quando o status do domínio mudar.</p>
+      </article>
+      <article class="card">
+        <span class="ico" aria-hidden="true">✉</span>
+        <h3>Contatos por domínio</h3>
+        <p>Contatos cadastrados servem a vários domínios, e cada domínio pode ter os seus exclusivos. Remetentes SMTP e bots do Telegram separados por conta.</p>
+      </article>
+      <article class="card">
+        <span class="ico" aria-hidden="true">⛨</span>
+        <h3>Contra sequestro</h3>
+        <p>Mudança de nameserver ou registrador é confirmada com uma segunda consulta e vira alerta. Assim você descobre na hora, sem falso alarme.</p>
+      </article>
+    </div>
+  </section>
+
+  <!-- ===================================================== ESTÁGIOS -->
+  <section id="estagios" class="wrap section">
+    <p class="crumb">// CICLO DE VIDA</p>
+    <h2>Você é avisado em cada passo, até o último</h2>
+    <ol class="timeline">
+      <li class="st ok"><b>Ativo</b><span>Registrado e dentro da validade.</span></li>
+      <li class="st warn"><b>Expirado</b><span>Ainda dá para renovar. No .br, o domínio fica congelado.</span></li>
+      <li class="st crit"><b>Resgate · Exclusão pendente</b><span>Nos gTLDs, é a última chance, quase sempre com taxa.</span></li>
+      <li class="st crit"><b>Processo de liberação</b><span>No registro.br, o domínio é oferecido a outros interessados.</span></li>
+      <li class="st dead"><b>Disponível</b><span>Qualquer pessoa pode registrar. O aviso é confirmado no RDAP.</span></li>
+    </ol>
+    <p class="note">A detecção da liberação usa a lista pública do registro.br, e a do domínio livre é confirmada no RDAP oficial do TLD antes de virar alerta.</p>
+  </section>
+
+  <!-- ===================================================== TELAS -->
+  <section id="telas" class="wrap section">
+    <p class="crumb">// TELAS</p>
+    <h2>Feito para bater o olho e entender</h2>
+    <div class="gallery">
+      <figure class="shot"><img src="/assets/img/detalhe.webp" width="1600" height="1000" loading="lazy" alt="Panorama de um domínio com contagem regressiva, certificado SSL, segurança de e-mail e disponibilidade"><figcaption>Panorama do domínio</figcaption></figure>
+      <figure class="shot"><img src="/assets/img/pausado.webp" width="1600" height="1000" loading="lazy" alt="Domínio com alertas pausados e o botão Retomar alertas"><figcaption>Alertas pausados</figcaption></figure>
+      <figure class="shot"><img src="/assets/img/disponivel.webp" width="1600" height="1000" loading="lazy" alt="Domínio marcado como disponível para registro"><figcaption>Domínio disponível para registro</figcaption></figure>
+      <figure class="shot"><img src="/assets/img/form.webp" width="1600" height="1000" loading="lazy" alt="Formulário do domínio com contatos cadastrados e contatos exclusivos do domínio"><figcaption>Contatos cadastrados e exclusivos</figcaption></figure>
+    </div>
+    <div class="mobile-row">
+      <figure class="shot phone"><img src="/assets/img/mobile.webp" width="540" height="1169" loading="lazy" alt="Painel do Sentinela no celular"></figure>
+      <div>
+        <h3>No celular também</h3>
+        <p>A interface se adapta à tela. Dá para conferir um alerta, verificar de novo ou pausar um domínio pelo telefone.</p>
+        <h3>Alertas com cara de alerta</h3>
+        <p>Os e-mails mudam de tom e de cor conforme a gravidade. No Telegram, a mensagem chega formatada e direta ao ponto.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================== INSTALAR -->
+  <section id="instalar" class="wrap section">
+    <p class="crumb">// INSTALAR</p>
+    <h2>Um contêiner, um banco e pronto</h2>
+    <div class="install">
+      <ol class="steps">
+        <li><b>Crie as pastas</b><code>sudo mkdir -p /srv/sentinela/app /srv/sentinela/mysql</code></li>
+        <li><b>Suba a stack</b>Use o <a href="https://github.com/AprendendoLinux/sentinela/blob/main/docker-compose.yml" target="_blank" rel="noopener noreferrer">docker-compose.yml</a> do repositório, pelo Portainer ou com <code>docker compose up -d</code>.</li>
+        <li><b>Primeiro acesso</b>A senha do <code>admin</code> aparece nos logs: <code>docker logs sentinela | grep -A4 "PRIMEIRO ACESSO"</code></li>
+        <li><b>Atrás de proxy</b>NPM, Traefik ou Cloudflare funcionam sem configuração extra e sem token de API.</li>
+      </ol>
+<pre class="code" aria-label="Exemplo de docker-compose"><code>services:
+  sentinela:
+    image: ghcr.io/aprendendolinux/sentinela:latest
+    restart: unless-stopped
+    volumes:
+      - /srv/sentinela/app:/app/data
+    environment:
+      - DB_HOST=sentinela_db
+      - DB_PASSWORD=troque_esta_senha
+    ports:
+      - "8000:8000"
+
+  sentinela_db:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      - MYSQL_DATABASE=sentinela
+      - MYSQL_USER=sentinela
+      - MYSQL_PASSWORD=troque_esta_senha
+      - MYSQL_ROOT_PASSWORD=troque_a_senha_root
+    volumes:
+      - /srv/sentinela/mysql:/var/lib/mysql</code></pre>
+    </div>
+  </section>
+
+  <!-- ===================================================== FAQ -->
+  <section class="wrap section faq">
+    <p class="crumb">// PERGUNTAS</p>
+    <h2>Perguntas frequentes</h2>
+    <details><summary>Funciona com domínios .com.br?</summary><p>Sim. Para o .br, o Sentinela consulta o registro.br direto, mostra titular e contatos e acompanha a lista do processo de liberação. Os outros TLDs (.com, .net, .org, .dev...) usam WHOIS e RDAP.</p></details>
+    <details><summary>Preciso de API da Cloudflare?</summary><p>Não. Atrás da Cloudflare e de um proxy reverso, o Sentinela reconhece as faixas de IP da Cloudflare e descobre o IP real do visitante sozinho, sem aceitar cabeçalhos forjados.</p></details>
+    <details><summary>Quem tem acesso aos meus dados?</summary><p>Só você. O Sentinela roda no seu servidor, cada usuário vê apenas os próprios domínios, e as senhas SMTP e os tokens do Telegram ficam criptografados no banco.</p></details>
+    <details><summary>Já uso uma versão anterior. Como atualizo?</summary><p>Troque a imagem para <code>ghcr.io/aprendendolinux/sentinela</code> e suba de novo. O banco é migrado sozinho, sem perder histórico. O passo a passo está no README.</p></details>
+    <details><summary>Quanto custa?</summary><p>Nada. O Sentinela é código aberto, com licença MIT.</p></details>
+  </section>
+</main>
+
+<footer class="site-footer">
+  Sentinela - Versão 4.0.0 - Desenvolvido por
+  <a href="https://henrique.tec.br" target="_blank" rel="noopener noreferrer">Henrique Fagundes</a>
+</footer>
+</body>
+</html>
