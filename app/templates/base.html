@@ -62,6 +62,7 @@
     </footer>
   </div>
 </div>
+{% include "partials/confirm_modal.html" %}
 <script src="{{ url_for('static', path='js/app.js') }}?v={{ APP_VERSION }}"></script>
 {% block scripts %}{% endblock %}
 </body>

@@ -1,0 +1,19 @@
+{% from "macros.html" import icon %}
+{# Modal de confirmação do sistema: todo formulário com o atributo data-confirm passa por ele (ver app.js). #}
+<dialog id="confirm-modal" class="modal" aria-labelledby="confirm-title" aria-describedby="confirm-text">
+  <form method="dialog" class="modal-box">
+    <div class="modal-icon" aria-hidden="true">
+      <span data-kind="danger">{{ icon("trash") }}</span>
+      <span data-kind="warn">{{ icon("pause") }}</span>
+      <span data-kind="info">{{ icon("key") }}</span>
+    </div>
+    <p class="modal-crumb">// CONFIRMAÇÃO</p>
+    <h2 id="confirm-title" class="modal-title"></h2>
+    <p class="modal-subject"><span id="confirm-subject" class="chip"></span></p>
+    <p id="confirm-text" class="modal-text"></p>
+    <div class="modal-actions">
+      <button class="btn ghost" value="cancel" type="submit">Cancelar</button>
+      <button class="btn" id="confirm-ok" value="ok" type="submit"></button>
+    </div>
+  </form>
+</dialog>
