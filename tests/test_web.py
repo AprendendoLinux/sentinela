@@ -4,6 +4,7 @@ import json
 
 from sqlalchemy import select
 
+from app.config import APP_VERSION
 from app.models import Contact, Domain
 
 from .helpers import csrf_of, login
@@ -92,7 +93,7 @@ def test_xff_forjado_nao_burla_limite_de_login(client, user):
 def test_rodape_padrao(client, user):
     login(client)
     html = client.get("/").text
-    assert "Sentinela - Versão 4.0.0 - Desenvolvido por" in html
+    assert f"Sentinela - Versão {APP_VERSION} - Desenvolvido por" in html
     assert 'href="https://henrique.tec.br"' in html
 
 

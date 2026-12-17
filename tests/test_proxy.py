@@ -38,3 +38,26 @@ def test_cabecalho_malformado_fica_com_o_par():
 
 def test_ipv6():
     assert real_client("172.18.0.5", "2001:db8::1, 2606:4700::1", TRUSTED, CF) == "2001:db8::1"
+
+
+def test_middleware_altera_o_scope_original_para_o_log_de_acesso():
+    import asyncio
+
+    from app.proxy import ProxyHeadersMiddleware
+
+    visto = {}
+
+    async def app(scope, receive, send):
+        visto["client"] = scope["client"]
+
+    mw = ProxyHeadersMiddleware(app, "172.16.0.0/12")
+    scope = {
+        "type": "http",
+        "client": ("172.18.0.5", 5000),
+        "scheme": "http",
+        "headers": [(b"x-forwarded-for", b"200.1.2.3, 172.70.1.1"), (b"x-forwarded-proto", b"https")],
+    }
+    asyncio.run(mw(scope, None, None))
+    assert visto["client"] == ("200.1.2.3", 5000)
+    assert scope["client"] == ("200.1.2.3", 5000)  # o uvicorn registra o acesso a partir deste scope
+    assert scope["scheme"] == "https"
