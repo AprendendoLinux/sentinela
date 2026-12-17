@@ -50,7 +50,9 @@
     {% include "partials/check_button.html" %}
     {% include "partials/pause_button.html" %}
     <a class="btn ghost" href="/domains/{{ d.id }}/edit">{{ icon("edit") }} Editar</a>
-    <form method="post" action="/domains/{{ d.id }}/delete" onsubmit="return confirm('Remover {{ d.name }} e todo o histórico?')">
+    <form method="post" action="/domains/{{ d.id }}/delete" data-confirm-kind="danger" data-confirm-title="Remover domínio"
+          data-confirm-subject="{{ d.name }}" data-confirm-ok="Remover"
+          data-confirm="O domínio deixa de ser monitorado e todo o histórico de verificações, mudanças e alertas será apagado. Esta ação não pode ser desfeita.">
       <input type="hidden" name="csrf" value="{{ csrf_token(request) }}">
       <button class="btn danger" type="submit" style="width:100%">{{ icon("trash") }} Remover</button>
     </form>
@@ -256,7 +258,7 @@
   </div>
 
   <!-- Histórico -->
-  <div class="tab-body" x-show="tab==='historico'" x-cloak x-init="$watch('tab', v => v === 'historico' && !window._h && (window._h = 1, setTimeout(() => WN.historyChart({{ d.id }}), 30)))">
+  <div class="tab-body" x-show="tab==='historico'" x-cloak x-init="$watch('tab', v => v === 'historico' && !window._h && (window._h = 1, setTimeout(() => Sentinela.historyChart({{ d.id }}), 30)))">
     <h3 style="margin-bottom:10px">Tempo de resposta</h3>
     <div id="chart-history" class="chart sm"></div>
     <h3 style="margin:22px 0 10px">Mudanças detectadas</h3>
@@ -326,7 +328,7 @@
 {% endif %}
 <script>
   document.addEventListener("alpine:initialized", () => {
-    if (location.hash === "#historico") { window._h = 1; WN.historyChart({{ d.id }}); }
+    if (location.hash === "#historico") { window._h = 1; Sentinela.historyChart({{ d.id }}); }
   });
 </script>
 {% endblock %}

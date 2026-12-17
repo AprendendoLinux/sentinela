@@ -44,7 +44,8 @@
           <div class="actions">
             {% if not s.is_default %}<form method="post" action="/senders/smtp/{{ s.id }}/default"><input type="hidden" name="csrf" value="{{ csrf_token(request) }}"><button class="btn sm" type="submit">Tornar padrão</button></form>{% endif %}
             <form method="post" action="/senders/smtp/{{ s.id }}/test"><input type="hidden" name="csrf" value="{{ csrf_token(request) }}"><button class="btn sm" type="submit" title="Envia um teste para {{ user.email }}">{{ icon("send") }} Testar</button></form>
-            <form method="post" action="/senders/smtp/{{ s.id }}/delete" onsubmit="return confirm('Remover este remetente?')"><input type="hidden" name="csrf" value="{{ csrf_token(request) }}"><button class="btn danger sm" type="submit">{{ icon("trash") }}</button></form>
+            <form method="post" action="/senders/smtp/{{ s.id }}/delete" data-confirm-kind="danger" data-confirm-title="Remover remetente" data-confirm-subject="{{ s.name }}" data-confirm-ok="Remover"
+                  data-confirm="Os domínios que usam este remetente passam a usar o remetente padrão."><input type="hidden" name="csrf" value="{{ csrf_token(request) }}"><button class="btn danger sm" type="submit">{{ icon("trash") }}</button></form>
           </div>
         </div>
         <details class="edit"><summary>Editar</summary>
@@ -73,7 +74,8 @@
           <div><b>{{ b.name }}</b> {% if b.is_default %}<span class="badge ok">padrão</span>{% endif %}<br><span class="mono muted">token salvo (criptografado)</span></div>
           <div class="actions">
             {% if not b.is_default %}<form method="post" action="/senders/telegram/{{ b.id }}/default"><input type="hidden" name="csrf" value="{{ csrf_token(request) }}"><button class="btn sm" type="submit">Tornar padrão</button></form>{% endif %}
-            <form method="post" action="/senders/telegram/{{ b.id }}/delete" onsubmit="return confirm('Remover este bot?')"><input type="hidden" name="csrf" value="{{ csrf_token(request) }}"><button class="btn danger sm" type="submit">{{ icon("trash") }}</button></form>
+            <form method="post" action="/senders/telegram/{{ b.id }}/delete" data-confirm-kind="danger" data-confirm-title="Remover bot do Telegram" data-confirm-subject="{{ b.name }}" data-confirm-ok="Remover"
+                  data-confirm="Os domínios que usam este bot passam a usar o bot padrão."><input type="hidden" name="csrf" value="{{ csrf_token(request) }}"><button class="btn danger sm" type="submit">{{ icon("trash") }}</button></form>
           </div>
         </div>
         <details class="edit"><summary>Editar / testar</summary>

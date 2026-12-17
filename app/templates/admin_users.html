@@ -43,8 +43,10 @@
           <div class="actions" style="justify-content:flex-end">
             <form method="post" action="/admin/users/{{ u.id }}/admin"><input type="hidden" name="csrf" value="{{ csrf_token(request) }}"><button class="btn sm" type="submit">{{ "Revogar admin" if u.is_admin else "Tornar admin" }}</button></form>
             <form method="post" action="/admin/users/{{ u.id }}/active"><input type="hidden" name="csrf" value="{{ csrf_token(request) }}"><button class="btn sm" type="submit">{{ "Desativar" if u.is_active else "Reativar" }}</button></form>
-            <form method="post" action="/admin/users/{{ u.id }}/reset" onsubmit="return confirm('Gerar nova senha temporária para {{ u.username }}?')"><input type="hidden" name="csrf" value="{{ csrf_token(request) }}"><button class="btn sm" type="submit" title="Gerar senha temporária">{{ icon("key") }}</button></form>
-            <form method="post" action="/admin/users/{{ u.id }}/delete" onsubmit="return confirm('Excluir {{ u.username }} e TODOS os seus dados (domínios, contatos, remetentes)? Esta ação não pode ser desfeita.')"><input type="hidden" name="csrf" value="{{ csrf_token(request) }}"><button class="btn danger sm" type="submit" title="Excluir">{{ icon("trash") }}</button></form>
+            <form method="post" action="/admin/users/{{ u.id }}/reset" data-confirm-kind="info" data-confirm-title="Gerar senha temporária" data-confirm-subject="{{ u.username }}" data-confirm-ok="Gerar senha"
+                  data-confirm="A senha atual deixa de valer. A nova aparece uma única vez nesta tela, e o usuário precisará trocá-la no próximo login."><input type="hidden" name="csrf" value="{{ csrf_token(request) }}"><button class="btn sm" type="submit" title="Gerar senha temporária">{{ icon("key") }}</button></form>
+            <form method="post" action="/admin/users/{{ u.id }}/delete" data-confirm-kind="danger" data-confirm-title="Excluir usuário" data-confirm-subject="{{ u.username }}" data-confirm-ok="Excluir usuário"
+                  data-confirm="Todos os dados deste usuário serão apagados: domínios, histórico, contatos e remetentes. Esta ação não pode ser desfeita."><input type="hidden" name="csrf" value="{{ csrf_token(request) }}"><button class="btn danger sm" type="submit" title="Excluir">{{ icon("trash") }}</button></form>
           </div>
           {% endif %}
         </td>

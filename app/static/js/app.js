@@ -210,5 +210,45 @@
       });
   }
 
-  window.WN = { dashboardCharts, historyChart };
+  window.Sentinela = { dashboardCharts, historyChart };
+  /* ---------------------------------------------------- Modal de confirmação --- */
+  // <form data-confirm="texto" data-confirm-title data-confirm-subject data-confirm-ok data-confirm-kind="danger|warn|info">
+  const modal = document.getElementById("confirm-modal");
+  if (modal && typeof modal.showModal === "function") {
+    const okBtn = modal.querySelector("#confirm-ok");
+    let pending = null;
+
+    document.addEventListener("submit", (ev) => {
+      const form = ev.target;
+      if (!(form instanceof HTMLFormElement) || !form.dataset.confirm) return;
+      if (form.dataset.confirmed === "1") { delete form.dataset.confirmed; return; }
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+      pending = form;
+      const kind = form.dataset.confirmKind || "danger";
+      const subject = form.dataset.confirmSubject || "";
+      modal.dataset.kind = kind;
+      modal.querySelector("#confirm-title").textContent = form.dataset.confirmTitle || "Confirmar ação";
+      modal.querySelector("#confirm-text").textContent = form.dataset.confirm;
+      modal.querySelector("#confirm-subject").textContent = subject;
+      modal.querySelector(".modal-subject").hidden = !subject;
+      okBtn.textContent = form.dataset.confirmOk || "Confirmar";
+      okBtn.className = "btn " + (kind === "danger" ? "danger solid" : kind === "warn" ? "warn solid" : "primary");
+      modal.returnValue = "";
+      modal.showModal();
+      // Ação destrutiva: o foco começa no "Cancelar", para um Enter distraído não apagar nada.
+      (kind === "danger" ? modal.querySelector('[value="cancel"]') : okBtn).focus();
+    }, true);
+
+    modal.addEventListener("close", () => {
+      const form = pending;
+      pending = null;
+      if (form && modal.returnValue === "ok") {
+        form.dataset.confirmed = "1";
+        if (typeof form.requestSubmit === "function") form.requestSubmit(); else form.submit();
+      }
+    });
+    // Clique no fundo escurecido fecha, como o Esc.
+    modal.addEventListener("click", (ev) => { if (ev.target === modal) modal.close("cancel"); });
+  }
 })();

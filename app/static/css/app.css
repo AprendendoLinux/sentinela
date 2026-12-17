@@ -392,3 +392,34 @@ details.edit[open] > summary { margin-bottom: 10px; }
 .app-footer a:hover { text-decoration: underline; }
 .auth-card .app-footer { border-top: 0; padding: 16px 0 0; }
 .revealed { font-family: var(--font-mono); font-size: 18px; letter-spacing: 1px; color: var(--cyan); user-select: all; }
+
+/* ------------------------------------------------- Modal de confirmação --- */
+.btn.solid { color: #fff; background: color-mix(in srgb, var(--c) 78%, #000); border-color: transparent; box-shadow: 0 0 22px -6px var(--c); }
+.btn.solid:hover { background: var(--c); box-shadow: 0 0 28px -2px var(--c); }
+.btn.warn.solid { color: #1a1000; background: var(--warn); }
+.modal { --k: var(--crit); padding: 0; border: 0; background: transparent; color: var(--text); max-width: min(460px, calc(100vw - 32px)); width: 100%; overflow: visible; }
+.modal[data-kind="warn"] { --k: var(--warn); }
+.modal[data-kind="info"] { --k: var(--cyan); }
+.modal::backdrop { background: rgba(2, 4, 10, .72); backdrop-filter: blur(6px); }
+.modal[open] { animation: modal-in .18s ease-out; }
+.modal[open]::backdrop { animation: fade-in .18s ease-out; }
+@keyframes modal-in { from { opacity: 0; transform: translateY(10px) scale(.97); } }
+@keyframes fade-in { from { opacity: 0; } }
+.modal-box { position: relative; margin: 0; padding: 30px 28px 24px; border-radius: 18px; text-align: center; overflow: hidden;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--k) 9%, var(--panel-solid)), var(--panel-solid) 55%);
+  border: 1px solid color-mix(in srgb, var(--k) 40%, transparent);
+  box-shadow: 0 30px 80px -20px rgba(0, 0, 0, .9), 0 0 50px -18px var(--k); }
+.modal-box::before { content: ""; position: absolute; top: 0; left: 24px; right: 24px; height: 2px; background: var(--k); box-shadow: 0 0 14px var(--k); }
+.modal-icon { width: 58px; height: 58px; margin: 0 auto 14px; border-radius: 16px; display: grid; place-items: center; color: var(--k);
+  background: color-mix(in srgb, var(--k) 12%, transparent); border: 1px solid color-mix(in srgb, var(--k) 45%, transparent);
+  box-shadow: 0 0 26px -6px var(--k); }
+.modal-icon span { display: none; } .modal-icon svg { width: 26px; height: 26px; }
+.modal[data-kind="danger"] .modal-icon [data-kind="danger"], .modal[data-kind="warn"] .modal-icon [data-kind="warn"],
+.modal[data-kind="info"] .modal-icon [data-kind="info"] { display: grid; }
+.modal-crumb { font-family: var(--font-mono); font-size: 11px; letter-spacing: .22em; color: var(--k); margin: 0 0 6px; }
+.modal-title { font-family: var(--font-display); font-size: 19px; letter-spacing: .03em; margin: 0; color: var(--text); text-transform: none; }
+.modal-subject { margin: 12px 0 0; } .modal-subject .chip { font-size: 13px; padding: 4px 12px; margin: 0; color: var(--text); }
+.modal-text { color: var(--text-dim); font-size: 14px; line-height: 1.6; margin: 14px 0 0; }
+.modal-actions { display: flex; gap: 10px; justify-content: center; margin-top: 24px; }
+.modal-actions .btn { flex: 1; max-width: 190px; padding: 11px 16px; }
+@media (max-width: 480px) { .modal-actions { flex-direction: column-reverse; } .modal-actions .btn { max-width: none; } }

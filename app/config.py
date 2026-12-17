@@ -15,7 +15,7 @@ except OSError:
 
 APP_NAME = "Sentinela"
 APP_TAGLINE = "Vigilância de domínios"
-APP_VERSION = "4.0.1"
+APP_VERSION = "4.1.0"
 APP_URL = "https://sentinela.henrique.tec.br"
 REPO_URL = "https://github.com/AprendendoLinux/sentinela"
 

@@ -1,7 +1,8 @@
 {% from "macros.html" import icon %}
 {# Pausa só os lembretes: avisos de mudança de status continuam chegando #}
 <form method="post" action="/domains/{{ d.id }}/{{ 'resume' if d.alerts_paused else 'pause' }}"
-      {% if not d.alerts_paused %}onsubmit="return confirm('Pausar os alertas de {{ d.name }}? Você só será avisado quando o status do domínio mudar.')"{% endif %}>
+      {% if not d.alerts_paused %}data-confirm-kind="warn" data-confirm-title="Pausar alertas" data-confirm-subject="{{ d.name }}" data-confirm-ok="Pausar alertas"
+      data-confirm="Os lembretes de expiração, SSL e mudanças técnicas param. O domínio continua sendo verificado todo dia, e você só será avisado quando o status dele mudar (suspenso, expirado, processo de liberação, disponível...)."{% endif %}>
   <input type="hidden" name="csrf" value="{{ csrf_token(request) }}">
   <input type="hidden" name="next" value="{{ next_url or '/domains/%d' % d.id }}">
   {% if d.alerts_paused %}
