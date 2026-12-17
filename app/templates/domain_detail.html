@@ -23,6 +23,8 @@
     <div class="hero-name">{{ d.name }}</div>
     <div class="hero-sub">
       {{ health_badge(d.health) }}
+      {% if d.lifecycle and d.lifecycle != "active" %}<span class="badge {{ 'dead' if d.lifecycle in ('available','release','pending_delete','redemption') else 'crit' }}"><span class="dot"></span>{{ stage_label }}</span>{% endif %}
+      {% if d.alerts_paused %}<span class="badge paused"><span class="dot"></span>Alertas pausados</span>{% endif %}
       {% if d.ssl_valid == false %}<span class="badge crit"><span class="dot"></span>SSL inválido</span>{% endif %}
       {% if d.dnssec == "signed" %}<span class="badge violet"><span class="dot"></span>DNSSEC</span>{% endif %}
       <span>{{ d.registrar or "Registrador desconhecido" }}</span>
@@ -38,12 +40,15 @@
       </div>
       <p class="muted mono" style="margin:10px 0 0;font-size:12px"><span x-text="expired ? 'EXPIROU EM' : 'EXPIRA EM'"></span> {{ d.expiration_date|date }} · {{ d.expiration_date.strftime("%H:%M") }} UTC</p>
     </div>
+    {% elif d.lifecycle == "available" %}
+    <p class="crit-t" style="margin-top:16px">Este domínio não está registrado: qualquer pessoa pode registrá-lo agora.</p>
     {% elif d.last_checked_at %}
     <p class="muted" style="margin-top:16px">O WHOIS deste domínio não informa a data de expiração{% if d.name.endswith('.br') and d.name.count('.') == 1 %} (domínios diretamente sob .br, como <code>registro.br</code>, não expiram){% endif %}.</p>
     {% endif %}
   </div>
   <div class="actions" style="flex-direction:column;align-items:stretch">
     {% include "partials/check_button.html" %}
+    {% include "partials/pause_button.html" %}
     <a class="btn ghost" href="/domains/{{ d.id }}/edit">{{ icon("edit") }} Editar</a>
     <form method="post" action="/domains/{{ d.id }}/delete" onsubmit="return confirm('Remover {{ d.name }} e todo o histórico?')">
       <input type="hidden" name="csrf" value="{{ csrf_token(request) }}">
@@ -51,6 +56,16 @@
     </form>
   </div>
 </section>
+
+{% if d.alerts_paused %}
+<div class="flash"><div class="paused" role="status"><b>Alertas pausados{% if d.paused_at %} desde {{ d.paused_at|datetime }}{% endif %}.</b>
+  Os lembretes diários de expiração, de SSL e de mudanças estão suspensos. Você continua recebendo aviso quando o
+  status do domínio mudar (suspenso, expirado, em liberação, disponível, ativo de novo...).</div></div>
+{% endif %}
+{% if stage_info and d.lifecycle != "active" %}
+<div class="flash"><div class="{{ 'err' if d.lifecycle in ('available','release','pending_delete','redemption') else 'warn' }}" role="status">
+  <b>{{ stage_label }}{% if d.lifecycle_since %} · desde {{ d.lifecycle_since|datetime }}{% endif %}.</b> {{ stage_info[2] }}</div></div>
+{% endif %}
 
 {% if not d.last_checked_at %}
 <section class="panel empty">
@@ -132,7 +147,7 @@
     </div>
     {% if d.notes %}<h3 style="margin:22px 0 8px">Anotações</h3><p class="dim" style="white-space:pre-line;margin:0">{{ d.notes }}</p>{% endif %}
     <h3 style="margin:22px 0 8px">Destinatários dos alertas</h3>
-    {% for c in d.contacts %}<span class="chip">{{ "✉" if c.kind == "email" else "✈" }} {{ c.label }}</span>{% else %}<p class="warn-t" style="margin:0">Nenhum destinatário: este domínio não envia alertas. <a href="/domains/{{ d.id }}/edit">Adicionar →</a></p>{% endfor %}
+    {% for c in d.all_contacts %}<span class="chip" {% if c.domain_id %}title="Contato exclusivo deste domínio"{% endif %}>{{ "✉" if c.kind == "email" else "✈" }} {{ c.label }}{% if c.domain_id %} <small class="muted">· só este</small>{% endif %}</span>{% else %}<p class="warn-t" style="margin:0">Nenhum destinatário: este domínio não envia alertas. <a href="/domains/{{ d.id }}/edit">Adicionar →</a></p>{% endfor %}
   </div>
 
   <!-- WHOIS -->

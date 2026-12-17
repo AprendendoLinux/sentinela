@@ -1,36 +1,49 @@
+# Sentinela — produção. Suba pelo Portainer (Stacks) ou com "docker compose up -d".
+# O painel fica atrás do proxy reverso (Nginx Proxy Manager) na rede externa "echelon":
+# no NPM, aponte o domínio para http://sentinela:8000.
 services:
-  whois_notification:
-    image: ghcr.io/aprendendolinux/whois-notification:latest
-    container_name: whois_notification
-    ports:
-      - "8000:8000"
+  sentinela:
+    image: ghcr.io/aprendendolinux/sentinela:latest
+    container_name: sentinela
+    restart: unless-stopped
     volumes:
       # Chaves geradas no primeiro boot (sessão e criptografia das senhas SMTP/tokens).
       # Não perca esta pasta: sem ela, os segredos salvos no banco não podem ser lidos.
-      - /srv/whois/app:/app/data
+      - /srv/sentinela/app:/app/data
     environment:
-      # Única configuração por variáveis de ambiente: conexão com o banco.
-      # Todo o resto (usuários, SMTP, Telegram, fuso, agendamento) é feito pela interface.
-      - DB_HOST=db
+      - DB_HOST=sentinela_db
       - DB_PORT=3306
-      - DB_NAME=whois
-      - DB_USER=whois
+      - DB_NAME=sentinela
+      - DB_USER=sentinela
       - DB_PASSWORD=troque_esta_senha
-    restart: unless-stopped
+      # Proxies dos quais o app aceita X-Forwarded-For/Proto (redes Docker privadas).
+      - TRUSTED_PROXIES=127.0.0.0/8,::1/128,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,fc00::/7
+      # Atrás do proxy laranja da Cloudflare: 1 (o IP real vem do X-Forwarded-For).
+      - TRUST_CLOUDFLARE=1
+    networks:
+      - echelon
+      - interna
     logging:
       driver: "json-file"
       options:
         max-size: "10m"
         max-file: "3"
 
-  db:
-    image: mysql:latest
-    container_name: whois_db
+  sentinela_db:
+    image: mysql:8.4
+    container_name: sentinela_db
+    restart: unless-stopped
     environment:
-      - MYSQL_DATABASE=whois
-      - MYSQL_USER=whois
+      - MYSQL_DATABASE=sentinela
+      - MYSQL_USER=sentinela
       - MYSQL_PASSWORD=troque_esta_senha
       - MYSQL_ROOT_PASSWORD=troque_a_senha_root
     volumes:
-      - /srv/whois/mysql:/var/lib/mysql
-    restart: unless-stopped
+      - /srv/sentinela/mysql:/var/lib/mysql
+    networks:
+      - interna
+
+networks:
+  echelon:
+    external: true
+  interna:

@@ -1,4 +1,4 @@
-/* Whois Notification — comportamento da interface */
+/* Sentinela — comportamento da interface */
 (function () {
   "use strict";
 

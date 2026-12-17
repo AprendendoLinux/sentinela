@@ -1,0 +1,12 @@
+{% from "macros.html" import icon %}
+{# Pausa só os lembretes: avisos de mudança de status continuam chegando #}
+<form method="post" action="/domains/{{ d.id }}/{{ 'resume' if d.alerts_paused else 'pause' }}"
+      {% if not d.alerts_paused %}onsubmit="return confirm('Pausar os alertas de {{ d.name }}? Você só será avisado quando o status do domínio mudar.')"{% endif %}>
+  <input type="hidden" name="csrf" value="{{ csrf_token(request) }}">
+  <input type="hidden" name="next" value="{{ next_url or '/domains/%d' % d.id }}">
+  {% if d.alerts_paused %}
+  <button class="btn primary" type="submit" style="width:100%" title="Voltar a receber todos os alertas">{{ icon("play") }} Retomar alertas</button>
+  {% else %}
+  <button class="btn warn" type="submit" style="width:100%" title="Parar os lembretes diários; só avisa quando o status mudar">{{ icon("pause") }} Pausar alertas</button>
+  {% endif %}
+</form>

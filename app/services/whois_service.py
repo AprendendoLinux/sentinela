@@ -1,16 +1,29 @@
-"""Consulta WHOIS normalizada."""
+"""Consulta WHOIS normalizada, com detecção de domínio livre (confirmada por RDAP)."""
 import re
-import socket
-from datetime import date, datetime, timezone
+import threading
+import time
+from datetime import UTC, date, datetime
 
+import httpx
 import whois
+from whois.exceptions import PywhoisError
+
+from . import registrobr
+
+# Respostas de "domínio não encontrado" dos principais registros
+NOT_FOUND_RE = re.compile(
+    r"(^|\n)\s*%?\s*(no match for|not found|no data found|no entries found|domain not found|"
+    r"no object found|object does not exist|the queried object does not exist|status:\s*(free|available))"
+    r"|is available for registration|^\s*available\s*$",
+    re.I | re.M,
+)
 
 
 def _to_dt(v) -> datetime | None:
     if isinstance(v, datetime):
-        return v if v.tzinfo else v.replace(tzinfo=timezone.utc)
+        return v if v.tzinfo else v.replace(tzinfo=UTC)
     if isinstance(v, date):
-        return datetime(v.year, v.month, v.day, tzinfo=timezone.utc)
+        return datetime(v.year, v.month, v.day, tzinfo=UTC)
     return None
 
 
@@ -21,7 +34,7 @@ def _dates(v) -> list[datetime]:
 
 def _br_date(v: str | None) -> datetime | None:
     m = re.match(r"(\d{4})(\d{2})(\d{2})", v or "")
-    return datetime(int(m[1]), int(m[2]), int(m[3]), tzinfo=timezone.utc) if m else None
+    return datetime(int(m[1]), int(m[2]), int(m[3]), tzinfo=UTC) if m else None
 
 
 def _first(v):
@@ -56,39 +69,6 @@ def _clean_ns(v) -> list[str]:
         if ns and ns not in out:
             out.append(ns)
     return sorted(out)
-
-
-def _connect(server: str, timeout: float) -> socket.socket:
-    """Tenta IPv6 primeiro (o registro.br omite contatos para alguns IPv4) e cai para IPv4."""
-    infos = socket.getaddrinfo(server, 43, type=socket.SOCK_STREAM)
-    infos.sort(key=lambda i: i[0] != socket.AF_INET6)
-    last: OSError | None = None
-    for family, stype, proto, _, addr in infos:
-        s = socket.socket(family, stype, proto)
-        s.settimeout(timeout)
-        try:
-            s.connect(addr)
-            return s
-        except OSError as e:
-            last = e
-            s.close()
-    raise last or OSError(f"sem endereço para {server}")
-
-
-def _raw_query(server: str, query: str, timeout: float = 10.0) -> str:
-    with _connect(server, timeout) as s:
-        s.sendall((query + "\r\n").encode())
-        chunks = []
-        while True:
-            data = s.recv(4096)
-            if not data:
-                break
-            chunks.append(data)
-    raw = b"".join(chunks)
-    try:
-        return raw.decode("utf-8")
-    except UnicodeDecodeError:
-        return raw.decode("latin-1")
 
 
 _BR_ROLES = {"owner-c": "Titular", "admin-c": "Administrativo", "tech-c": "Técnico", "billing-c": "Cobrança"}
@@ -144,7 +124,7 @@ def _parse_br(domain: str, raw: str) -> dict:
     for h in list(roles)[:6]:
         if h not in handles:
             try:
-                extra = _blocks(_raw_query("whois.registro.br", h))
+                extra = _blocks(registrobr.handle_query(h))
             except OSError:
                 continue
             for b in extra:
@@ -173,35 +153,141 @@ def _parse_generic(raw: str) -> list[dict]:
     return [{"role": r, "handle": None, "fields": f} for r, f in groups.items()]
 
 
+# -------------------------------------------------------------------- RDAP --
+_BOOTSTRAP_URL = "https://data.iana.org/rdap/dns.json"
+_bootstrap: dict[str, str] = {}
+_bootstrap_at = 0.0
+_bootstrap_lock = threading.Lock()
+
+
+def _rdap_base(domain: str) -> str | None:
+    global _bootstrap_at
+    with _bootstrap_lock:
+        if time.time() - _bootstrap_at > 86400:
+            try:
+                data = httpx.get(_BOOTSTRAP_URL, timeout=15).json()
+                _bootstrap.clear()
+                for tlds, urls in data.get("services", []):
+                    url = next((u for u in urls if u.startswith("https://")), urls[0] if urls else None)
+                    for tld in tlds:
+                        if url:
+                            _bootstrap[tld.lower()] = url if url.endswith("/") else url + "/"
+                _bootstrap_at = time.time()
+            except (httpx.HTTPError, ValueError) as e:
+                print(f"[~] Bootstrap RDAP indisponível: {e}", flush=True)
+    labels = domain.lower().split(".")
+    for i in range(1, len(labels)):
+        base = _bootstrap.get(".".join(labels[i:]))
+        if base:
+            return base
+    return None
+
+
+def rdap_exists(domain: str) -> bool | None:
+    """True: registrado; False: não existe (404); None: não foi possível saber."""
+    base = _rdap_base(domain)
+    if not base:
+        return None
+    try:
+        r = httpx.get(f"{base}domain/{domain}", timeout=15, follow_redirects=True,
+                      headers={"Accept": "application/rdap+json"})
+    except httpx.HTTPError:
+        return None
+    if r.status_code == 404:
+        return False
+    if r.status_code == 200:
+        return True
+    return None
+
+
+def looks_not_found(text: str) -> bool:
+    return bool(NOT_FOUND_RE.search(text or ""))
+
+
+def _available(domain: str, raw: str) -> tuple[dict, str]:
+    """Resposta de domínio livre: confirma no RDAP antes de afirmar (evita falso alarme)."""
+    exists = rdap_exists(domain)
+    if exists is True:
+        raise ValueError("O WHOIS disse que o domínio não existe, mas o RDAP o encontrou; consulta ignorada")
+    data = {
+        "domain": domain, "available": True, "registrar": None, "registrar_url": None,
+        "whois_server": None, "expiration_date": None, "creation_date": None, "updated_date": None,
+        "status": [], "nameservers": [], "dnssec": None, "registrant": None, "registrant_id": None,
+        "responsible": None, "country": None, "emails": [], "contacts": [],
+        "rdap_confirmed": exists is False,
+    }
+    return data, raw
+
+
+def _lookup_br(domain: str) -> tuple[dict, str]:
+    """.br: consulta direta ao registro.br (uma consulta, sem passar pelo python-whois)."""
+    raw = registrobr.raw_query(domain)
+    if looks_not_found(raw):
+        return _available(domain, raw)
+    br = _parse_br(domain, raw)
+    exp = _dates(_br_date(br.get("expires")))
+    created = _dates(_br_date(br.get("created")))
+    updated = _dates(_br_date(br.get("changed")))
+    contacts = br.get("contacts") or []
+    emails: list[str] = []
+    for c in contacts:
+        for _, v in c["fields"]:
+            for e in _EMAIL_RE.findall(v):
+                if e.lower() not in {x.lower() for x in emails}:
+                    emails.append(e)
+    status = _clean_status(br.get("status"))
+    data = {
+        "domain": str(br.get("domain") or domain).lower(),
+        "available": False,
+        "registrar": "Registro.br",
+        "registrar_url": "https://registro.br",
+        "whois_server": registrobr.WHOIS_SERVER,
+        "expiration_date": min(exp).isoformat() if exp else None,
+        "creation_date": created[0].isoformat() if created else None,
+        "updated_date": updated[0].isoformat() if updated else None,
+        "status": status,
+        "nameservers": _clean_ns(br.get("nservers")),
+        "dnssec": "signedDelegation" if br.get("dsrecord") else None,
+        "registrant": br.get("owner"),
+        "registrant_id": br.get("ownerid"),
+        "responsible": br.get("responsible"),
+        "country": br.get("country"),
+        "emails": emails,
+        "contacts": contacts,
+        # Aviso de liberação no próprio WHOIS (além da lista pública do registro.br)
+        "release_hint": bool(re.search(r"libera[cç][aã]o|release process", raw, re.I)),
+    }
+    if not data["nameservers"] and not data["status"] and not data["expiration_date"]:
+        raise ValueError("Resposta do registro.br sem dados do domínio")
+    return data, raw
+
+
 def lookup(domain: str) -> tuple[dict, str | None]:
-    """Retorna (dados normalizados, texto bruto). Lança exceção em falha."""
-    w = whois.whois(domain)
+    """Retorna (dados normalizados, texto bruto). Lança exceção em falha.
+
+    Domínio livre não é erro: volta com data["available"] = True.
+    """
+    if domain.endswith(".br"):
+        return _lookup_br(domain)
+    try:
+        w = whois.whois(domain)
+    except PywhoisError as e:
+        text = str(e)
+        if looks_not_found(text):
+            return _available(domain, text)
+        raise
     raw = getattr(w, "text", None) or ""
-    is_br = domain.endswith(".br")
-    br: dict = {}
-    if is_br:
-        try:
-            raw_br = _raw_query("whois.registro.br", domain)
-        except OSError:
-            raw_br = ""
-        if raw_br.strip():
-            raw = raw_br
-            br = _parse_br(domain, raw_br)
+    if not w.get("domain_name") and looks_not_found(raw):
+        return _available(domain, raw)
 
-    exp = _dates(w.get("expiration_date")) or _dates(_br_date(br.get("expires")))
-    created = _dates(w.get("creation_date")) or _dates(_br_date(br.get("created")))
-    updated = _dates(w.get("updated_date")) or _dates(_br_date(br.get("changed")))
-
-    registrant = (
-        br.get("owner")
-        or _first(w.get("registrant_name"))
-        or _first(w.get("org"))
-        or _first(w.get("name"))
-    )
+    exp = _dates(w.get("expiration_date"))
+    created = _dates(w.get("creation_date"))
+    updated = _dates(w.get("updated_date"))
+    registrant = _first(w.get("registrant_name")) or _first(w.get("org")) or _first(w.get("name"))
     if registrant and "REDACTED" in str(registrant).upper():
         registrant = "Oculto (privacidade)"
 
-    contacts = br.get("contacts") or _parse_generic(raw)
+    contacts = _parse_generic(raw)
     emails = _str_list(w.get("emails") or w.get("email"))
     for c in contacts:
         for _, v in c["fields"]:
@@ -211,20 +297,21 @@ def lookup(domain: str) -> tuple[dict, str | None]:
 
     data = {
         "domain": str(_first(w.get("domain_name")) or domain).lower(),
-        "registrar": _first(w.get("registrar")) or ("Registro.br" if domain.endswith(".br") else None),
+        "available": False,
+        "registrar": _first(w.get("registrar")),
         "registrar_url": _first(w.get("registrar_url")),
-        "whois_server": _first(w.get("whois_server")) or ("whois.registro.br" if is_br else None),
+        "whois_server": _first(w.get("whois_server")),
         # Se houver mais de uma data de expiração, usamos a mais próxima (conservador)
         "expiration_date": min(exp).isoformat() if exp else None,
         "creation_date": created[0].isoformat() if created else None,
         "updated_date": updated[0].isoformat() if updated else None,
-        "status": _clean_status(w.get("status") or br.get("status")),
-        "nameservers": _clean_ns(w.get("name_servers") or br.get("nservers")),
+        "status": _clean_status(w.get("status")),
+        "nameservers": _clean_ns(w.get("name_servers")),
         "dnssec": str(_first(w.get("dnssec")) or "").strip() or None,
         "registrant": registrant,
-        "registrant_id": br.get("ownerid") or _first(w.get("registrant_id")),
-        "responsible": br.get("responsible"),
-        "country": br.get("country") or _first(w.get("country")),
+        "registrant_id": _first(w.get("registrant_id")),
+        "responsible": None,
+        "country": _first(w.get("country")),
         "emails": emails,
         "contacts": contacts,
     }

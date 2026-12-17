@@ -56,6 +56,8 @@ def _analyze_spf(txt: list[str]) -> dict:
         grade, note = "ok", "Política branda (~all)"
     elif "+all" in rec:
         grade, note = "bad", "Permite qualquer remetente (+all)"
+    elif rec.rstrip().endswith("?all"):
+        grade, note = "weak", "Política neutra (?all): não protege contra falsificação"
     else:
         grade, note = "ok", "Sem mecanismo 'all' explícito"
     return {"present": True, "record": rec, "grade": grade, "note": note}

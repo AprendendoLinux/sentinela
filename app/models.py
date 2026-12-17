@@ -1,8 +1,17 @@
 """Modelos do banco de dados."""
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from sqlalchemy import (
-    JSON, Boolean, Column, DateTime, ForeignKey, Integer, String, Table, Text, UniqueConstraint,
+    JSON,
+    Boolean,
+    Column,
+    DateTime,
+    ForeignKey,
+    Integer,
+    String,
+    Table,
+    Text,
+    UniqueConstraint,
 )
 from sqlalchemy.dialects.mysql import LONGTEXT
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -13,7 +22,7 @@ from .db import Base
 
 
 def utcnow() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 class AwareDateTime(TypeDecorator):
@@ -25,13 +34,13 @@ class AwareDateTime(TypeDecorator):
         if value is None:
             return None
         if value.tzinfo is None:
-            value = value.replace(tzinfo=timezone.utc)
-        return value.astimezone(timezone.utc).replace(tzinfo=None)
+            value = value.replace(tzinfo=UTC)
+        return value.astimezone(UTC).replace(tzinfo=None)
 
     def process_result_value(self, value, dialect):
         if value is None:
             return None
-        return value.replace(tzinfo=timezone.utc)
+        return value.replace(tzinfo=UTC)
 
 
 domain_contacts = Table(
@@ -97,7 +106,7 @@ class SmtpSender(Base):
     username: Mapped[str] = mapped_column(String(255), default="")
     password_enc: Mapped[str] = mapped_column(Text, default="")
     from_email: Mapped[str] = mapped_column(String(255))
-    from_name: Mapped[str] = mapped_column(String(120), default="Whois Notification")
+    from_name: Mapped[str] = mapped_column(String(120), default="Sentinela")
     is_default: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(AwareDateTime, default=utcnow)
 
@@ -129,10 +138,17 @@ class TelegramBot(Base):
 
 
 class Contact(Base):
+    """Contato de alerta.
+
+    domain_id vazio: contato cadastrado (aparece em Contatos e pode ser marcado em vários domínios).
+    domain_id preenchido: contato exclusivo daquele domínio (digitado no formulário do domínio).
+    """
     __tablename__ = "contacts"
-    __table_args__ = (UniqueConstraint("user_id", "kind", "value", name="uq_contact_user_kind_value"),)
+    __table_args__ = (UniqueConstraint("user_id", "domain_id", "kind", "value", name="uq_contact_scope"),)
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    domain_id: Mapped[int | None] = mapped_column(
+        ForeignKey("domains.id", ondelete="CASCADE"), nullable=True, index=True)
     name: Mapped[str] = mapped_column(String(120), default="")
     kind: Mapped[str] = mapped_column(String(16))  # email | telegram
     value: Mapped[str] = mapped_column(String(255))
@@ -141,6 +157,8 @@ class Contact(Base):
     domains: Mapped[list["Domain"]] = relationship(
         secondary=domain_contacts, back_populates="contacts"
     )
+    owner_domain: Mapped["Domain | None"] = relationship(
+        back_populates="exclusive_contacts", foreign_keys=[domain_id])
 
     @property
     def label(self) -> str:
@@ -160,6 +178,9 @@ class Domain(Base):
     days_threshold: Mapped[int] = mapped_column(Integer, default=30)
     ssl_threshold: Mapped[int] = mapped_column(Integer, default=14)
     enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    # Alertas pausados: só avisa quando o status/estágio do domínio mudar
+    alerts_paused: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    paused_at: Mapped[datetime | None] = mapped_column(AwareDateTime, nullable=True)
     monitor_ssl: Mapped[bool] = mapped_column(Boolean, default=True)
     notes: Mapped[str] = mapped_column(Text, default="")
     created_at: Mapped[datetime] = mapped_column(AwareDateTime, default=utcnow)
@@ -179,9 +200,16 @@ class Domain(Base):
     http_status: Mapped[int | None] = mapped_column(Integer, nullable=True)
     http_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
     email_score: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # Estágio do ciclo de vida (ver services/lifecycle.py): active, expired, hold, redemption...
+    lifecycle: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    lifecycle_since: Mapped[datetime | None] = mapped_column(AwareDateTime, nullable=True)
 
     contacts: Mapped[list[Contact]] = relationship(
         secondary=domain_contacts, back_populates="domains", order_by="Contact.kind"
+    )
+    exclusive_contacts: Mapped[list[Contact]] = relationship(
+        back_populates="owner_domain", foreign_keys="Contact.domain_id",
+        cascade="all, delete-orphan", passive_deletes=True, order_by="Contact.kind",
     )
     checks: Mapped[list["Check"]] = relationship(
         back_populates="domain", cascade="all, delete-orphan", passive_deletes=True,
@@ -197,6 +225,16 @@ class Domain(Base):
     )
 
     # ---- Derivados -------------------------------------------------------
+    @property
+    def all_contacts(self) -> list[Contact]:
+        """Contatos cadastrados marcados + contatos exclusivos deste domínio, sem repetir destino."""
+        seen, out = set(), []
+        for c in [*self.contacts, *self.exclusive_contacts]:
+            if (c.kind, c.value.lower()) not in seen:
+                seen.add((c.kind, c.value.lower()))
+                out.append(c)
+        return out
+
     @staticmethod
     def _days_until(dt: datetime | None) -> int | None:
         if dt is None:
@@ -232,6 +270,8 @@ class Domain(Base):
         """ok | warning | critical | expired | unknown | disabled"""
         if not self.enabled:
             return "disabled"
+        if self.lifecycle in ("available", "release", "pending_delete", "redemption"):
+            return "expired"
         d = self.days_left
         s = self.ssl_days_left if self.monitor_ssl else None
         if d is None and s is None:
@@ -285,7 +325,7 @@ class Notification(Base):
         ForeignKey("domains.id", ondelete="CASCADE"), index=True, nullable=True
     )
     created_at: Mapped[datetime] = mapped_column(AwareDateTime, default=utcnow, index=True)
-    kind: Mapped[str] = mapped_column(String(32))  # domain_expiry | ssl_expiry | change | test
+    kind: Mapped[str] = mapped_column(String(32))  # domain_expiry | ssl_expiry | change | lifecycle | test
     channel: Mapped[str] = mapped_column(String(16))  # email | telegram
     target: Mapped[str] = mapped_column(String(255))
     success: Mapped[bool] = mapped_column(Boolean, default=False)

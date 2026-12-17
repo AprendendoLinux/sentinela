@@ -3,6 +3,9 @@ import time
 
 import httpx
 
+from ..config import APP_NAME, APP_VERSION
+from .netguard import BlockedTarget, resolve_public
+
 SECURITY_HEADERS = [
     "strict-transport-security",
     "content-security-policy",
@@ -13,6 +16,10 @@ SECURITY_HEADERS = [
 ]
 
 
+def _guard(request: httpx.Request) -> None:
+    resolve_public(request.url.host, request.url.port or (443 if request.url.scheme == "https" else 80))
+
+
 def lookup(domain: str, timeout: float = 10.0) -> dict:
     last_error = None
     for scheme in ("https", "http"):
@@ -20,8 +27,10 @@ def lookup(domain: str, timeout: float = 10.0) -> dict:
         start = time.perf_counter()
         try:
             with httpx.Client(
-                follow_redirects=True, timeout=timeout, verify=False,
-                headers={"User-Agent": "WhoisNotification/2.0 (+monitor)"},
+                # Certificado inválido não deve derrubar o teste de disponibilidade: o SSL é avaliado à parte
+                follow_redirects=True, timeout=timeout, verify=False,  # noqa: S501
+                headers={"User-Agent": f"{APP_NAME}/{APP_VERSION} (+monitor)"},
+                event_hooks={"request": [_guard]},
             ) as c:
                 resp = c.get(url)
             ms = round((time.perf_counter() - start) * 1000)
@@ -40,6 +49,8 @@ def lookup(domain: str, timeout: float = 10.0) -> dict:
                 "security_headers": {h: (h in headers) for h in SECURITY_HEADERS},
                 "online": resp.status_code < 500,
             }
-        except httpx.HTTPError as e:
+        except BlockedTarget:
+            raise
+        except (httpx.HTTPError, OSError) as e:
             last_error = f"{scheme.upper()}: {type(e).__name__}: {e}"
     return {"url": f"https://{domain}", "online": False, "error": last_error, "status": None, "ms": None}

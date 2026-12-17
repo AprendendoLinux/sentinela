@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from .. import auth, config, scheduler
 from ..db import get_db
-from ..models import Domain, User
+from ..models import PLACEHOLDER_EMAIL_DOMAIN, Domain, User
 from ..services import settings as cfg
 from ..services.notifier import Alert, build_email, smtp_send
 from ..services.senders import SmtpConfig
@@ -35,12 +35,16 @@ def _target(db: Session, user_id: int) -> User:
 
 
 # --------------------------------------------------------------- Usuários --
-@router.get("/users", response_class=HTMLResponse)
-def users_page(request: Request, admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+def _users_page(request: Request, admin: User, db: Session, revealed: dict | None = None):
     users = db.scalars(select(User).order_by(User.username)).all()
     counts = dict(db.execute(select(Domain.user_id, func.count(Domain.id)).group_by(Domain.user_id)).all())
     return render(request, "admin_users.html", {"user": admin, "nav": "admin_users",
-                                                "users": users, "counts": counts})
+                                                "users": users, "counts": counts, "revealed": revealed})
+
+
+@router.get("/users", response_class=HTMLResponse)
+def users_page(request: Request, admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+    return _users_page(request, admin, db)
 
 
 @router.post("/users")
@@ -51,7 +55,7 @@ def users_create(request: Request, username: str = Form(...), email: str = Form(
     password = password or auth.generate_password()
     if not USERNAME_RE.match(username):
         flash(request, "Usuário deve ter 3 a 64 caracteres (letras, números, _ . -).", "err")
-    elif not EMAIL_RE.match(email) or email.endswith("@whois.local"):
+    elif not EMAIL_RE.match(email) or email.endswith(PLACEHOLDER_EMAIL_DOMAIN):
         flash(request, "Informe um e-mail válido (obrigatório).", "err")
     elif len(password) < 8:
         flash(request, "A senha temporária precisa de pelo menos 8 caracteres.", "err")
@@ -65,8 +69,8 @@ def users_create(request: Request, username: str = Form(...), email: str = Form(
         db.add(u)
         db.commit()
         scheduler.schedule_user(u.id)
-        flash(request, f"Usuário {username} criado. Senha temporária: {password} "
-                       "(será exigida a troca no primeiro login).")
+        # A senha aparece só nesta resposta: não vai para o cookie de sessão
+        return _users_page(request, admin, db, {"username": username, "password": password, "new": True})
     return redirect("/admin/users")
 
 
@@ -109,8 +113,7 @@ def users_reset_password(user_id: int, request: Request, admin: User = Depends(r
     u.password_hash = auth.hash_password(password)
     u.must_change_password = True
     db.commit()
-    flash(request, f"Nova senha temporária de {u.username}: {password} (troca obrigatória no próximo login).")
-    return redirect("/admin/users")
+    return _users_page(request, admin, db, {"username": u.username, "password": password, "new": False})
 
 
 @router.post("/users/{user_id}/delete")
@@ -168,7 +171,7 @@ async def system_save(request: Request, admin: User = Depends(require_admin), db
         "sys_smtp_server": str(form.get("sys_smtp_server", "")).strip(), "sys_smtp_port": str(port),
         "sys_smtp_security": str(form.get("sys_smtp_security", "starttls")),
         "sys_smtp_user": str(form.get("sys_smtp_user", "")).strip(), "sys_smtp_from": from_email,
-        "sys_smtp_from_name": str(form.get("sys_smtp_from_name", "")).strip() or "Whois Notification",
+        "sys_smtp_from_name": str(form.get("sys_smtp_from_name", "")).strip() or "Sentinela",
     }
     for k, v in values.items():
         cfg.sys_set(db, k, v)

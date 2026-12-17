@@ -1,10 +1,11 @@
 """Inspeção do certificado TLS (mesmo inválido ou expirado)."""
-import socket
 import ssl
-from datetime import timezone
+from datetime import UTC
 
 from cryptography import x509
 from cryptography.x509.oid import ExtensionOID, NameOID
+
+from .netguard import connect_public
 
 
 def _name_attr(name: x509.Name, oid) -> str | None:
@@ -18,7 +19,7 @@ def _fetch_cert(host: str, timeout: float) -> tuple[bytes, str | None, str | Non
     verify_error = None
     ctx = ssl.create_default_context()
     try:
-        with socket.create_connection((host, 443), timeout=timeout) as sock:
+        with connect_public(host, 443, timeout) as sock:
             with ctx.wrap_socket(sock, server_hostname=host) as tls:
                 return tls.getpeercert(binary_form=True), tls.version(), None
     except ssl.SSLCertVerificationError as e:
@@ -27,7 +28,7 @@ def _fetch_cert(host: str, timeout: float) -> tuple[bytes, str | None, str | Non
     ctx = ssl.create_default_context()
     ctx.check_hostname = False
     ctx.verify_mode = ssl.CERT_NONE
-    with socket.create_connection((host, 443), timeout=timeout) as sock:
+    with connect_public(host, 443, timeout) as sock:
         with ctx.wrap_socket(sock, server_hostname=host) as tls:
             return tls.getpeercert(binary_form=True), tls.version(), verify_error
 
@@ -51,8 +52,8 @@ def lookup(domain: str, timeout: float = 8.0) -> dict:
     except x509.ExtensionNotFound:
         sans = []
 
-    not_after = cert.not_valid_after_utc.astimezone(timezone.utc)
-    not_before = cert.not_valid_before_utc.astimezone(timezone.utc)
+    not_after = cert.not_valid_after_utc.astimezone(UTC)
+    not_before = cert.not_valid_before_utc.astimezone(UTC)
     issuer_org = _name_attr(cert.issuer, NameOID.ORGANIZATION_NAME)
     issuer_cn = _name_attr(cert.issuer, NameOID.COMMON_NAME)
 

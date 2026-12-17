@@ -5,3 +5,8 @@ data
 *.pyc
 *.db
 domains.json
+site
+tests
+.github
+Dockerfile.dev
+requirements-dev.txt

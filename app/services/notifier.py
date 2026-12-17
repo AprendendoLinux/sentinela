@@ -11,7 +11,7 @@ import httpx
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 from sqlalchemy.orm import Session
 
-from ..config import APP_VERSION, BASE_DIR
+from ..config import APP_NAME, APP_VERSION, BASE_DIR
 from ..models import Domain, Notification
 from .senders import SmtpConfig, smtp_for, system_smtp, telegram_token_for
 
@@ -56,7 +56,7 @@ def build_email(alert: Alert, cfg: SmtpConfig, recipients: list[str]) -> MIMEMul
     theme = THEME[alert.severity]
     has_logo = LOGO_PATH.exists()
     body = _env.get_template("alert.html").render(
-        a=alert, t=theme, has_logo=has_logo, version=APP_VERSION,
+        a=alert, t=theme, has_logo=has_logo, version=APP_VERSION, app_name=APP_NAME,
         intro_html=_bold(alert.intro, "<strong>", "</strong>"),
     )
     msg = MIMEMultipart("related")
@@ -124,7 +124,7 @@ def send_system_mail(db: Session, alert: Alert, to: str, fallback_user_id: int |
 def build_telegram(alert: Alert) -> str:
     icon = THEME[alert.severity]["icon"]
     lines = [
-        f"{icon} <b>Whois Notification — {html.escape(alert.header)}</b> {icon}",
+        f"{icon} <b>{APP_NAME} — {html.escape(alert.header)}</b> {icon}",
         "",
         _bold(alert.intro, "<b>", "</b>"),
         "",

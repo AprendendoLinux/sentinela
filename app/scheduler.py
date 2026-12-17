@@ -21,13 +21,16 @@ def _lock(user_id: int) -> threading.Lock:
         return _locks.setdefault(user_id, threading.Lock())
 
 
-def run_all_guarded(user_id: int, notify: bool = True) -> bool:
+STALE_HOURS = 20  # no boot, só verifica o que está sem varredura há mais tempo que isso
+
+
+def run_all_guarded(user_id: int, notify: bool = True, stale_hours: float | None = None) -> bool:
     """Evita duas varreduras completas simultâneas do mesmo usuário."""
     lock = _lock(user_id)
     if not lock.acquire(blocking=False):
         return False
     try:
-        checker.run_all(user_id, notify=notify)
+        checker.run_all(user_id, notify=notify, stale_hours=stale_hours)
     finally:
         lock.release()
     return True
@@ -76,10 +79,14 @@ def next_run(user_id: int):
 
 
 def _startup_check() -> None:
+    """Recupera varreduras perdidas enquanto o sistema estava fora do ar.
+
+    Antes, todo reinício varria todos os domínios, o que esbarrava no limite de consultas
+    dos servidores WHOIS (o registro.br principalmente)."""
     with SessionLocal() as db:
         ids = list(db.scalars(select(User.id).where(User.is_active.is_(True))))
     for uid in ids:
-        run_all_guarded(uid)
+        run_all_guarded(uid, stale_hours=STALE_HOURS)
 
 
 def start(run_now: bool = True) -> None:

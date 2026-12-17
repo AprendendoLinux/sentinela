@@ -1,4 +1,4 @@
-"""Utilitário de linha de comando: docker exec whois_notification python -m app.cli reset-admin"""
+"""Utilitário de linha de comando: docker exec sentinela python -m app.cli reset-admin"""
 import sys
 
 from .auth import reset_admin_password

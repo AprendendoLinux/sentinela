@@ -8,9 +8,10 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from . import scheduler
 from .auth import ensure_admin
-from .config import APP_NAME, APP_VERSION, BASE_DIR, SECRET_KEY
+from .config import APP_NAME, APP_VERSION, BASE_DIR, SECRET_KEY, TRUST_CLOUDFLARE, TRUSTED_PROXIES
 from .db import SessionLocal, init_db
-from .routes import admin, api, pages
+from .proxy import ProxyHeadersMiddleware
+from .routes import account, admin, api, auth_routes, contacts, dashboard, domains, senders
 from .services import settings as cfg
 from .web import LoginRequired, PasswordChangeRequired
 
@@ -22,6 +23,7 @@ async def lifespan(_app: FastAPI):
     with SessionLocal() as db:
         ensure_admin(db)
         cfg.load_timezone(db)
+        cfg.check_encryption_key(db)
     scheduler.start(run_now=True)
     try:
         yield
@@ -55,12 +57,19 @@ class SecureCookieMiddleware:
 
 
 app.add_middleware(
-    SessionMiddleware, secret_key=SECRET_KEY, session_cookie="wn_session",
+    SessionMiddleware, secret_key=SECRET_KEY, session_cookie="sentinela_session",
     max_age=60 * 60 * 24 * 14, same_site="lax", https_only=False,
 )
 app.add_middleware(SecureCookieMiddleware)
+# Por último = mais externo: corrige IP e esquema antes de tudo (limite de tentativas, cookie Secure)
+app.add_middleware(ProxyHeadersMiddleware, trusted=TRUSTED_PROXIES, trust_cloudflare=TRUST_CLOUDFLARE)
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
-app.include_router(pages.router)
+app.include_router(auth_routes.router)
+app.include_router(dashboard.router)
+app.include_router(domains.router)
+app.include_router(contacts.router)
+app.include_router(senders.router)
+app.include_router(account.router)
 app.include_router(admin.router)
 app.include_router(api.router)
 
